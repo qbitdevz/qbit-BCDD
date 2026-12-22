@@ -84,10 +84,12 @@ Reglas de la línea base:
   en la ronda única; si no hay nada, escribí "Sin exclusiones registradas", sin abrir una pregunta.
 - En repos grandes, trabajá por módulo (ver `redaccion.md`, Proyectos grandes).
 - **Si el proyecto ya usa CVDD sola** (`cvdd/cvdd.yaml` con `fuente: { tipo: propia }` y
-  `cvdd/reglas.md`): esas reglas son la base de la sección 3. Conservá sus ID y su texto, para no
-  vencer misiones. Las que tienen misión aprobada por el cliente en `cvdd/aceptaciones/` entran como
-  "Acordada" citando esa evidencia; las demás, como "Vigente" o "A confirmar" según declare una
-  persona. Al terminar, recordale al usuario que cambie la fuente de CVDD a
+  `cvdd/reglas.md`, con la tabla bajo "## Reglas del negocio"): esas reglas son la base de la sección
+  3. Conservá sus ID, su texto y su ejemplo, para no vencer misiones. Sus estados se pasan así:
+  "Acordada" con misión aprobada por el cliente en `cvdd/aceptaciones/` queda "Acordada", citando esa
+  evidencia; "Acordada" sin esa misión la declaró el equipo, así que entra como "Vigente" o "A
+  confirmar" según declare una persona; "A confirmar" queda igual; "Descartada" queda "Descartada" y
+  va a Fuera de alcance. Al terminar, recordale al usuario que cambie la fuente de CVDD a
   `fuente: { tipo: bcdd, contrato: <ruta del contrato> }`. No edites `cvdd/`.
 
 ## Actualizar
