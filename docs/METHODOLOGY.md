@@ -229,7 +229,7 @@ BCDD is the stage before. It replaces no development tool.
 |---|---|
 | **ODD (gentle-ai / gentle-shell)** | ODD starts when it is already known what to build; BCDD is what tells it. Tasks, tests and evidence stay in `odd/tasks/`. |
 | **Test-first** | Every "Listo cuando" and every business rule is a requested rule that the agent turns into a test. |
-| **CVDD** (Client Validation Driven Development) | It is the "after building" half. It reads RN and REQ by ID and never writes the contract. BCDD's coverage reads the journeys in `cvdd/journeys/<role>/<J-NN>.yaml` and their seal (normalized hash of the rule and of the example, separately), and the optional `sin_mision:` block in `cvdd/cvdd.yaml`. |
+| **CVDD** (Client Validation Driven Development) | It is the "after building" half. It reads RN and REQ by ID and never writes the contract. BCDD's coverage reads the journeys in `cvdd/journeys/<role>/<J-NN>.yaml` and their seal (normalized hash of the rule and of the example, separately), and the optional `sin_mision:` block in `cvdd/cvdd.yaml`. Each one works alone: CVDD declares its rule source in `cvdd/cvdd.yaml`, either the BCDD contract (`fuente: { tipo: bcdd, contrato: … }`) or its own `cvdd/reglas.md` (`tipo: propia`), with the same table as section 3. With its own source, BCDD's coverage does not check those journeys. To add BCDD later, Adopt reads `cvdd/reglas.md` and keeps the IDs. |
 | **Review (RDD)** | Unchanged. The review operates on the code, not on the contract. |
 | **Engram** | Only a note with the contract's path and version is saved. Transcripts do not go into memory. |
 | **AGENTS.md / CLAUDE.md** | Not modified, unless you choose to add a three-line rule, delimited and removable. |

@@ -310,6 +310,22 @@ t("cobertura: el ejemplo cambiado o quitado vence el journey, y se indica cuál 
     eq(JSON.stringify(pasa("cob-ej-regla", example.replace("supere", "alcance"), sello(ej)).vencidos), JSON.stringify([{ journey: "J-01", rn: "RN-02", cambio: ["regla"] }]));
   }
 });
+t("cobertura: si CVDD usa su propia fuente de reglas, no contrasta journeys contra este contrato", () => {
+  const msg = "cvdd/ usa su propia fuente de reglas: este contrato no rige sus journeys. La cobertura la da cvdd lint.\n";
+  for (const [name, fuente] of [["cob-propia-linea", 'fuente: { tipo: propia, reglas: cvdd/reglas.md }'], ["cob-propia-bloque", "fuente:\n  tipo: propia\n  reglas: cvdd/reglas.md"]]) {
+    const d = cobProject(name, cobFiles({ "cvdd/cvdd.yaml": `cvdd: 1\n${fuente}\n` }));
+    const contrato = path.join(d, "bcdd", "contrato.md");
+    const r = cob([contrato]);
+    eq(r.code, 0, r.err);
+    eq(r.out, msg, name);
+    eq(cob([contrato, "--json"]).out.trim(), JSON.stringify({ cvdd: path.join(d, "cvdd"), fuente: "propia" }), name);
+  }
+  // Con la fuente BCDD declarada, informa como siempre.
+  const d = cobProject("cob-fuente-bcdd", cobFiles({ "cvdd/cvdd.yaml": "cvdd: 1\nfuente: { tipo: bcdd, contrato: bcdd/contrato.md }\nsin_mision:\n  RN-05: \"nocturno\"\n" }));
+  const j = JSON.parse(cob([path.join(d, "bcdd", "contrato.md"), "--json"]).out);
+  eq(JSON.stringify(j.sinMision), JSON.stringify([{ rn: "RN-05", motivo: "nocturno" }]));
+  eq(j.noLeidos.length, 1, JSON.stringify(j.noLeidos));
+});
 t("cobertura: busca cvdd/ hacia arriba y se detiene en la raíz del repositorio", () => {
   const d = cobProject("cob-up", { "cvdd/journeys/a/J-01.yaml": cobFiles()["cvdd/journeys/vendedor/J-01.yaml"], "docs/a/b/contrato.md": example });
   const r = cob([path.join(d, "docs", "a", "b", "contrato.md"), "--json"]);

@@ -239,7 +239,9 @@ It lists which agreed or in-force rules have a CVDD journey, which have none (or
 misión", with a reason) and which journeys went stale because the rule changed. `--cvdd` points to
 another folder (if that folder does not exist it exits with code 2; without `--cvdd` and no `cvdd/`
 folder it only says there is nothing to review), `--hashes` prints each rule's seal and `--json` gives
-JSON output. A journey that sealed only the rule text stays valid when the rule later gets an example.
+JSON output. A journey that sealed only the rule text stays valid when the rule later gets an example. If CVDD runs on
+its own rule source (`fuente: { tipo: propia }` in `cvdd/cvdd.yaml`), it says this contract does not
+govern those journeys and reports nothing else.
 
 <a id="doctor"></a>
 

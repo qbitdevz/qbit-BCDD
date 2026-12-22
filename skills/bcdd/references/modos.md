@@ -83,6 +83,12 @@ Reglas de la línea base:
 - "Fuera de alcance" no se deduce del código. Sale de las fuentes o de lo que el usuario responda
   en la ronda única; si no hay nada, escribí "Sin exclusiones registradas", sin abrir una pregunta.
 - En repos grandes, trabajá por módulo (ver `redaccion.md`, Proyectos grandes).
+- **Si el proyecto ya usa CVDD sola** (`cvdd/cvdd.yaml` con `fuente: { tipo: propia }` y
+  `cvdd/reglas.md`): esas reglas son la base de la sección 3. Conservá sus ID y su texto, para no
+  vencer misiones. Las que tienen misión aprobada por el cliente en `cvdd/aceptaciones/` entran como
+  "Acordada" citando esa evidencia; las demás, como "Vigente" o "A confirmar" según declare una
+  persona. Al terminar, recordale al usuario que cambie la fuente de CVDD a
+  `fuente: { tipo: bcdd, contrato: <ruta del contrato> }`. No edites `cvdd/`.
 
 ## Actualizar
 
@@ -136,7 +142,8 @@ todavía nadie anotó. Nombralo sin juzgarlo.
 
 `node <carpeta de la skill>/scripts/cobertura.mjs <contrato>`. Solo lectura: no modifica nada. Si el
 proyecto tiene `cvdd/`, informa qué reglas Acordadas o Vigentes tienen una misión que las cubre, cuáles
-no y cuáles quedaron vencidas porque la regla cambió. Sin `cvdd/` no hace nada ni sugiere nada.
+no y cuáles quedaron vencidas porque la regla cambió. Sin `cvdd/` no hace nada ni sugiere nada. Si CVDD declara su propia fuente de reglas
+(`tipo: propia`), avisa que este contrato no rige esos journeys y no informa nada más.
 
 ## Compartir
 

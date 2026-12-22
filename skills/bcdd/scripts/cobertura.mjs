@@ -113,6 +113,15 @@ function readSinMision(text) {
   return out;
 }
 
+// CVDD aislada: `fuente: { tipo: propia, ... }` en cvdd.yaml. Sus journeys no se rigen por el contrato BCDD.
+export function fuentePropia(cvddDir) {
+  const cfg = path.join(cvddDir, "cvdd.yaml");
+  if (!fs.existsSync(cfg)) return false;
+  const b = block(lines(fs.readFileSync(cfg, "utf8")), "fuente");
+  const propia = (t) => /(^|[\s{,])tipo:\s*["']?propia["']?\s*($|[,}])/.test(t);
+  return !!b && (propia(b.rest) || b.body.some((l) => propia(l.replace(/\s+#.*$/, ""))));
+}
+
 function yamlFiles(dir) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((e) => {
@@ -206,6 +215,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   const dir = dirArg ?? findCvdd(path.dirname(file));
   if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     console.log(json ? JSON.stringify({ cvdd: null }) : "No hay carpeta cvdd/: nada para revisar.");
+    process.exit(0);
+  }
+  if (fuentePropia(dir)) {
+    console.log(json ? JSON.stringify({ cvdd: dir, fuente: "propia" }) : "cvdd/ usa su propia fuente de reglas: este contrato no rige sus journeys. La cobertura la da cvdd lint.");
     process.exit(0);
   }
   const rep = cobertura(text, dir);

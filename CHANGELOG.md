@@ -16,7 +16,9 @@ cubre CVDD (Client Validation Driven Development), la mitad "después de constru
 - Comando nuevo **Cobertura**: `node <skill>/scripts/cobertura.mjs <contrato> [--cvdd <carpeta>] [--hashes] [--json]`.
   Solo lectura, sin dependencias. Sin `cvdd/` no hace nada. Con `cvdd/` informa qué reglas Acordadas o
   Vigentes tienen journey, cuáles no (o figuran como "sin misión") y cuáles quedaron vencidos.
-  Una carpeta `--cvdd` que no existe es un error (código 2).
+  Una carpeta `--cvdd` que no existe es un error (código 2). Si CVDD usa su propia fuente de reglas
+  (`fuente: { tipo: propia }`), avisa que el contrato no rige esos journeys. Adoptar puede partir de
+  `cvdd/reglas.md` conservando los ID, para sumar BCDD a un proyecto que ya usaba CVDD sola.
 - `aprobado_equipo` y `aprobado_cliente` registran la **versión aprobada**. Un requisito Acordado se
   construye si el contrato está aprobado o si su Cambio es "Sin cambios"; lo Nuevo o Modificado en
   borrador espera la aprobación.
