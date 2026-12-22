@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.6.0 — 2026-12-22
+
+Los contratos divididos tienen un formato fijo para las equivalencias de ID y la cobertura los lee.
+
+- **Tabla de equivalencias de formato fijo** en el índice: encabezado `## Equivalencias de ID` (en inglés
+  `## ID equivalences`) y columnas `| ID anterior | ID nuevo |` (`| Previous ID | New ID |`), una fila por ID
+  que cambió. `redaccion.md` (Proyectos grandes) la fija con un ejemplo. Compatible con la lectura de CVDD.
+- **El lint comprueba la tabla** si el contrato la tiene: columnas, celdas que sean ID de regla o de
+  requisito, que una regla no pase a requisito (ni al revés), que el ID anterior no se repita y que el ID
+  cambie. Un contrato sin la tabla da el mismo resultado que antes.
+- **Cobertura sobre un índice**: recorre los módulos enlazados (`.md` relativos, sin `..`, con `bcdd: 1`),
+  informa `módulos` y manda a «no se pudieron leer» los que no existen. `--hashes` también lee los módulos.
+- **Cobertura con ID anteriores**: un journey que todavía cita un ID anterior se cuenta para la regla nueva
+  (con el sello viejo, que no vence si el texto no cambió), `sin_mision` escrito con el ID anterior vale para
+  el nuevo, y se listan en `idAnterior` («Citan un ID anterior»). El `resumen` suma `idAnterior`.
+
 ## 0.5.1 — 2026-12-22
 
 - **Cobertura** comprueba que el contrato que recibe sea el que declara `cvdd/cvdd.yaml` en

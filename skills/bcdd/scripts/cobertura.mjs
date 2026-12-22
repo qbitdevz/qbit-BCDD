@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { readRules, splitSections } from "./lint.mjs";
+import { readRules, splitSections, parseFrontmatter, isIndex, readEquivalences, ID_RULE, ID_REQ } from "./lint.mjs";
 
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); // sin quitar el punto final
 export const sello = (texto) => "sha256:" + crypto.createHash("sha256").update(norm(texto), "utf8").digest("hex").slice(0, 12);
@@ -154,12 +154,47 @@ function findCvdd(from) {
   }
 }
 
+// ---------- Reglas del contrato (de un solo archivo, o de los módulos que enlaza un índice) ----------
+// Módulos de un índice: enlaces `](ruta.md)` relativos a su carpeta, sin esquema, sin "/" inicial y sin "..", sin repetir y en orden.
+function linkedModules(text) {
+  const out = [];
+  for (const m of text.replace(/```[\s\S]*?```/g, "").matchAll(/\]\(([^)\s#]+\.md)(?:#[^)]*)?\)/g)) {
+    const ruta = m[1].replace(/^\.\//, "");
+    if (/^[a-z][a-z0-9+.-]*:/i.test(ruta) || ruta.startsWith("/") || ruta.split("/").includes("..")) continue;
+    if (!out.includes(ruta)) out.push(ruta);
+  }
+  return out;
+}
+// { rules, modulos: leídos | null (si no es un índice), noLeidos }. Un .md enlazado sin `bcdd: 1` se ignora; si no se puede leer, va a noLeidos.
+function rulesOf(contractText, dir = ".") {
+  if (!isIndex(contractText)) return { rules: readRules(splitSections(contractText)["3"]), modulos: null, noLeidos: [] };
+  const rules = [], modulos = [], noLeidos = [];
+  for (const ruta of linkedModules(contractText)) {
+    let text;
+    try { text = fs.readFileSync(path.join(dir, ruta), "utf8"); } catch { noLeidos.push({ archivo: ruta, motivo: "no se pudo leer el módulo" }); continue; }
+    if (parseFrontmatter(text)?.bcdd !== "1") continue;
+    modulos.push(ruta);
+    rules.push(...readRules(splitSections(text)["3"]));
+  }
+  return { rules, modulos, noLeidos };
+}
+// ID anterior → ID nuevo, de la tabla de equivalencias del contrato (la primera fila gana; las filas inválidas las marca el lint).
+function equivalences(contractText) {
+  const map = new Map();
+  const eq = readEquivalences(contractText);
+  for (const { from, to } of eq?.ok ? eq.rows : [])
+    if (from !== to && !map.has(from) && (ID_RULE.test(from) ? ID_RULE.test(to) : ID_REQ.test(from) && ID_REQ.test(to))) map.set(from, to);
+  return map;
+}
+
 // ---------- Cobertura ----------
-export function cobertura(contractText, cvddDir) {
-  const rules = readRules(splitSections(contractText)["3"]);
+// `dir` es la carpeta del contrato: de ahí se resuelven los módulos de un índice.
+export function cobertura(contractText, cvddDir, { dir } = {}) {
+  const { rules, modulos, noLeidos: modulosNoLeidos } = rulesOf(contractText, dir);
   const byId = new Map(rules.map((r) => [r.id, r]));
+  const equiv = equivalences(contractText);
   const active = rules.filter((r) => ACTIVE.includes(norm(r.est)));
-  const unreadable = [];
+  const unreadable = [...modulosNoLeidos];
   const rel = (f) => path.relative(cvddDir, f).split(path.sep).join("/");
   const journeys = [];
   for (const f of yamlFiles(path.join(cvddDir, "journeys"))) {
@@ -170,17 +205,21 @@ export function cobertura(contractText, cvddDir) {
   if (fs.existsSync(cfg)) {
     try { sinMision = readSinMision(fs.readFileSync(cfg, "utf8")); } catch (e) { unreadable.push({ archivo: "cvdd.yaml", motivo: e.message }); }
   }
+  // Un ID anterior cuyo nuevo existe se resuelve al nuevo.
+  const resolve = (id) => (!byId.has(id) && byId.has(equiv.get(id)) ? equiv.get(id) : id);
+  for (const [id, motivo] of Object.entries(sinMision)) if (resolve(id) !== id && !(resolve(id) in sinMision)) sinMision[resolve(id)] = motivo;
 
-  const covered = new Map(), cited = new Set(), vencidos = [], noCorresponden = [];
+  const covered = new Map(), cited = new Set(), vencidos = [], noCorresponden = [], idAnterior = [];
   for (const j of [...journeys].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     for (const id of j.rn) {
-      const r = byId.get(id);
+      const ahora = resolve(id), r = byId.get(ahora);
+      if (ahora !== id) idAnterior.push({ journey: j.id, cita: id, ahora });
       if (!r || !ACTIVE.includes(norm(r.est))) { noCorresponden.push({ journey: j.id, rn: id, estado: r ? r.est : "no existe en el contrato" }); continue; }
-      cited.add(id);
+      cited.add(ahora);
       const now = sealsOf(r), had = j.sellos[id];
       const cambio = !had ? ["sello"] : [...(had.regla !== now.regla ? ["regla"] : []), ...(had.ejemplo && had.ejemplo !== now.ejemplo ? ["ejemplo"] : [])];
-      if (cambio.length) vencidos.push({ journey: j.id, rn: id, cambio });
-      else covered.set(id, [...new Set([...(covered.get(id) ?? []), j.id])]);
+      if (cambio.length) vencidos.push({ journey: j.id, rn: ahora, cambio });
+      else covered.set(ahora, [...new Set([...(covered.get(ahora) ?? []), j.id])]);
     }
   }
   const rep = {
@@ -189,26 +228,30 @@ export function cobertura(contractText, cvddDir) {
     sinJourney: active.filter((r) => !cited.has(r.id) && !(r.id in sinMision)).map((r) => r.id),
     sinMision: active.filter((r) => r.id in sinMision).map((r) => ({ rn: r.id, motivo: sinMision[r.id] })),
     noCorresponden,
+    idAnterior,
     noLeidos: unreadable,
+    ...(modulos ? { modulos } : {}),
   };
   const n = (k) => rep[k].length;
-  return { ...rep, resumen: { activas: active.length, conJourney: n("conJourney"), vencidos: n("vencidos"), sinJourney: n("sinJourney"), sinMision: n("sinMision"), noCorresponden: n("noCorresponden"), noLeidos: n("noLeidos") } };
+  return { ...rep, resumen: { activas: active.length, conJourney: n("conJourney"), vencidos: n("vencidos"), sinJourney: n("sinJourney"), sinMision: n("sinMision"), noCorresponden: n("noCorresponden"), noLeidos: n("noLeidos"), idAnterior: n("idAnterior") } };
 }
 
-export function hashes(contractText) {
-  return readRules(splitSections(contractText)["3"]).map((r) => ({ id: r.id, estado: r.est, ...sealsOf(r) }));
+export function hashes(contractText, { dir } = {}) {
+  return rulesOf(contractText, dir).rules.map((r) => ({ id: r.id, estado: r.est, ...sealsOf(r) }));
 }
 
 function printReport(file, cvddDir, r) {
   const s = r.resumen;
   console.log(`BCDD cobertura → ${file} · ${cvddDir}`);
-  console.log(`  ${s.activas} reglas acordadas o vigentes · ${s.conJourney} con journey · ${s.vencidos} vencidos · ${s.sinJourney} sin journey · ${s.sinMision} sin misión · ${s.noCorresponden} citas que no corresponden · ${s.noLeidos} archivos ilegibles`);
+  if (r.modulos) console.log(`  módulos: ${r.modulos.join(", ")}`);
+  console.log(`  ${s.activas} reglas acordadas o vigentes · ${s.conJourney} con journey · ${s.vencidos} vencidos · ${s.sinJourney} sin journey · ${s.sinMision} sin misión · ${s.noCorresponden} citas que no corresponden · ${s.noLeidos} archivos ilegibles · ${s.idAnterior} citan un ID anterior`);
   const sec = (titulo, items) => { console.log(`\n${titulo}`); if (items.length) items.forEach((i) => console.log(`  ${i}`)); else console.log("  Nada para señalar"); };
   sec("Con journey", r.conJourney.map((c) => `${c.rn} → ${c.journeys.join(", ")}`));
   sec("Vencidos (hay que revisar el journey y repetir la misión)", r.vencidos.map((v) => `${v.journey} · ${v.rn}: ${v.cambio.map((c) => (c === "sello" ? "el journey no trae sello de esta regla" : `cambió ${c === "regla" ? "la regla" : "el ejemplo"}`)).join(" y ")}`));
   sec("Sin journey", r.sinJourney);
   sec("Sin misión (con motivo)", r.sinMision.map((m) => `${m.rn}: ${m.motivo}`));
   sec("Citan reglas que no corresponden", r.noCorresponden.map((c) => `${c.journey} cita ${c.rn} (${c.estado})`));
+  sec("Citan un ID anterior (actualizá el journey al ID nuevo)", r.idAnterior.map((a) => `${a.journey} cita ${a.cita}, que ahora es ${a.ahora}`));
   sec("No se pudieron leer", r.noLeidos.map((u) => `${u.archivo}: ${u.motivo}`));
 }
 
@@ -222,7 +265,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   if (!fs.existsSync(file)) { console.error(`No existe ${file}`); process.exit(2); }
   const text = fs.readFileSync(file, "utf8");
   if (argv.includes("--hashes")) {
-    const hs = hashes(text);
+    const hs = hashes(text, { dir: path.dirname(path.resolve(file)) });
     if (json) console.log(JSON.stringify(hs, null, 2));
     else hs.forEach((h) => console.log(`${h.id} regla ${h.regla}${h.ejemplo ? ` ejemplo ${h.ejemplo}` : ""}`));
     process.exit(0);
@@ -243,7 +286,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     console.error(`${path.join(dir, "cvdd.yaml")} rige otro contrato (fuente.contrato: ${declarado}), no ${file}. Pasale ese contrato o corregí fuente.contrato.`);
     process.exit(2);
   }
-  const rep = cobertura(text, dir);
+  const rep = cobertura(text, dir, { dir: path.dirname(path.resolve(file)) });
   if (json) console.log(JSON.stringify({ contrato: file, cvdd: dir, ...rep }, null, 2));
   else printReport(file, dir, rep);
   process.exit(0);

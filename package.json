@@ -1,6 +1,6 @@
 {
   "name": "bcdd",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "BCDD (Business Contract Driven Development): get the client, the PM and the developer to understand the same thing before the agent writes any code.",
   "keywords": ["pi-package", "agent-skills", "bcdd", "requirements", "business-rules"],
   "license": "MIT",

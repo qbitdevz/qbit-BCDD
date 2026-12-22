@@ -148,6 +148,14 @@ no y cuáles quedaron vencidas porque la regla cambió. Sin `cvdd/` no hace nada
 (`tipo: propia`), avisa que este contrato no rige esos journeys y no informa nada más. Si `fuente.contrato` nombra
 otro contrato, sale con un error y no informa: corré la cobertura sobre ese contrato o corregí `cvdd/cvdd.yaml`.
 
+**Contratos divididos.** Pasale el índice: recorre los módulos que enlaza (`](ruta.md)`, relativos a su
+carpeta, sin `..` ni rutas absolutas ni URL) y lee las reglas de los que tienen `bcdd: 1`; un `.md`
+enlazado sin `bcdd: 1` (por ejemplo `historial.md`) se ignora y uno que no se puede leer figura entre los
+archivos que no se pudieron leer. El informe dice qué módulos leyó (`módulos:`; en JSON, `modulos`). Si un
+journey todavía cita un ID anterior que la tabla `## Equivalencias de ID` del índice lleva a un ID nuevo,
+la cobertura lo cuenta para la regla nueva (con el sello viejo) y lo lista en «Citan un ID anterior»: el
+journey se actualiza al ID nuevo cuando CVDD lo revise.
+
 ## Compartir
 
 Genera la versión para el cliente. No cambia el contrato.

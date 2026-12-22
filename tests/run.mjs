@@ -219,6 +219,57 @@ t("lint: la plantilla recién copiada no da advertencias de aprobación", () => 
   eq(w.join(" | "), "", "advertencias de aprobación en la plantilla:");
 });
 
+// Contratos divididos: tabla fija de equivalencias de ID (0.6).
+const indexHead = (tabla, titulo = "Equivalencias de ID") => `---\nbcdd: 1\nproyecto: Pedidos\nversion: 1\nestado: borrador\nactualizado: 2026-12-22\n---\n\n# Contrato de negocio — Pedidos\n\n## 1. En dos minutos\n\n**Problema que resolvemos:** Pedidos por módulo.\n\n**Fuera de alcance:**\n- Nada por ahora.\n\n## Módulos\n\n| Módulo | Contrato |\n|---|---|\n| Ventas | [ventas.md](ventas.md) |\n\n## ${titulo}\n\n${tabla}\n`;
+const lintCli = (text, name) => {
+  const f = path.join(proj(name), "contrato.md");
+  fs.writeFileSync(f, text);
+  const r = spawnSync(process.execPath, [path.join(SKILL, "scripts", "lint.mjs"), f, "--json"], { encoding: "utf8" });
+  return { code: r.status, res: JSON.parse(r.stdout), stdout: r.stdout, stderr: r.stderr, file: f };
+};
+const EQ = "Equivalencias de ID: ";
+t("lint: una tabla de equivalencias bien escrita no da errores (en español y en inglés, normalizada)", () => {
+  const ok = lintCli(indexHead("| ID anterior | ID nuevo |\n|---|---|\n| RN-02 | VEN-RN-02 |\n| REQ-01 | VEN-REQ-01 |\n| RN-03 | RN-30 |"), "eq-ok");
+  eq(JSON.stringify(ok.res.errors), "[]");
+  eq(ok.code, 0, ok.stdout);
+  const en = lintCli(indexHead("| Previous ID | New ID |\n|---|---|\n| RN-02 | VEN-RN-02 |", "ID equivalences"), "eq-en");
+  eq(JSON.stringify(en.res.errors), "[]");
+  const nm = lintCli(indexHead("| ID Anterior | id nuevo |\n|---|---|\n| RN-02 | VEN-RN-02 |"), "eq-norm");
+  eq(JSON.stringify(nm.res.errors), "[]");
+  const ex = lintCli(example, "eq-sin-seccion");
+  eq(JSON.stringify(ex.res), JSON.stringify(lintContract(example)), "un contrato sin la sección no cambia");
+});
+t("lint: la tabla de equivalencias sin las dos columnas es un error", () => {
+  const msg = `${EQ}la tabla tiene que tener las columnas "ID anterior" e "ID nuevo".`;
+  for (const [name, tabla] of [["eq-cols-a", "| Antes | Ahora |\n|---|---|\n| RN-02 | VEN-RN-02 |"], ["eq-cols-b", "| ID anterior | Nuevo |\n|---|---|\n| RN-02 | VEN-RN-02 |"], ["eq-cols-c", "| ID anterior |\n|---|\n| RN-02 |"]]) {
+    const r = lintCli(indexHead(tabla), name);
+    eq(JSON.stringify(r.res.errors), JSON.stringify([msg]), name);
+    eq(r.code, 1, name);
+  }
+  const t2 = lintCli(indexHead("| ID anterior | ID nuevo |\n|---|---|\n| RN-02 | VEN-RN-02 |"), "eq-cols-texto"); // y el texto del CLI trae el mismo mensaje
+  eq(t2.code, 0);
+  const txt = spawnSync(process.execPath, [path.join(SKILL, "scripts", "lint.mjs"), lintCli(indexHead("| Antes | Ahora |\n|---|---|\n| RN-02 | VEN-RN-02 |"), "eq-cols-txt").file], { encoding: "utf8" });
+  eq(txt.status, 1);
+  yes(txt.stdout.split("\n").includes(`✖ ${msg}`), txt.stdout);
+});
+t("lint: una celda de equivalencias que no es un ID de regla o de requisito es un error", () => {
+  const r = lintCli(indexHead("| ID anterior | ID nuevo |\n|---|---|\n| RN-02 | ventas-02 |\n| P-01 | VEN-RN-03 |\n| RN-04 | VEN-RN-04 |"), "eq-celda");
+  eq(JSON.stringify(r.res.errors), JSON.stringify([`${EQ}"ventas-02" no es un ID de regla o de requisito.`, `${EQ}"P-01" no es un ID de regla o de requisito.`]));
+  eq(r.code, 1);
+});
+t("lint: una equivalencia que pasa de regla a requisito (o al revés) es un error", () => {
+  const r = lintCli(indexHead("| ID anterior | ID nuevo |\n|---|---|\n| RN-02 | VEN-REQ-02 |\n| REQ-03 | VEN-RN-03 |"), "eq-tipo");
+  eq(JSON.stringify(r.res.errors), JSON.stringify([`${EQ}RN-02 → VEN-REQ-02 pasa de regla a requisito o al revés.`, `${EQ}REQ-03 → VEN-RN-03 pasa de regla a requisito o al revés.`]));
+});
+t("lint: un ID anterior repetido en la tabla de equivalencias es un error", () => {
+  const r = lintCli(indexHead("| ID anterior | ID nuevo |\n|---|---|\n| RN-02 | VEN-RN-02 |\n| RN-02 | STK-RN-02 |"), "eq-repetido");
+  eq(JSON.stringify(r.res.errors), JSON.stringify([`${EQ}RN-02 aparece más de una vez.`]));
+});
+t("lint: una equivalencia donde el ID no cambia es un error", () => {
+  const r = lintCli(indexHead("| ID anterior | ID nuevo |\n|---|---|\n| VEN-RN-02 | VEN-RN-02 |"), "eq-igual");
+  eq(JSON.stringify(r.res.errors), JSON.stringify([`${EQ}VEN-RN-02 → VEN-RN-02 no cambia el ID.`]));
+});
+
 // ---------- Exportar ----------
 t("exportar: genera la versión para el cliente sin rutas internas", () => {
   const out = path.join(TMP, "cliente.html");
@@ -285,7 +336,7 @@ t("cobertura: informa con journey, vencidos, sin journey, sin misión, citas que
   yes(/a confirmar/i.test(j.noCorresponden[0].estado), `estado: ${j.noCorresponden[0].estado}`);
   eq(j.noLeidos.length, 1);
   eq(j.noLeidos[0].archivo, "journeys/roto.yaml");
-  eq(JSON.stringify(j.resumen), JSON.stringify({ activas: 5, conJourney: 1, vencidos: 1, sinJourney: 2, sinMision: 1, noCorresponden: 1, noLeidos: 1 }));
+  eq(JSON.stringify(j.resumen), JSON.stringify({ activas: 5, conJourney: 1, vencidos: 1, sinJourney: 2, sinMision: 1, noCorresponden: 1, noLeidos: 1, idAnterior: 0 }));
   const x = cob([contrato]); // texto
   eq(x.code, 0, x.err);
   eq(x.out.split("\n")[0], `BCDD cobertura → ${contrato} · ${path.join(d, "cvdd")}`);
@@ -382,6 +433,108 @@ t("cobertura: es de solo lectura (no crea ni cambia archivos)", () => {
   const contrato = path.join(d, "bcdd", "contrato.md");
   for (const a of [[], ["--json"], ["--hashes"], ["--hashes", "--json"]]) eq(cob([contrato, ...a]).code, 0);
   eq(snap(), antes);
+});
+
+// ---------- Cobertura de contratos divididos (0.6) ----------
+const ventas = example.replace(/\b(RN|REQ)-(\d+)/g, "VEN-$1-$2");
+const stock = example.replace(/\b(RN|REQ)-(\d+)/g, "STK-$1-$2");
+const tablaEq = (filas) => `\n## Equivalencias de ID\n\n| ID anterior | ID nuevo |\n|---|---|\n${filas.map(([a, b]) => `| ${a} | ${b} |`).join("\n")}\n`;
+const indice = (links, eq = []) => `---\nbcdd: 1\nproyecto: Pedidos\nversion: 1\nestado: borrador\nactualizado: 2026-12-22\n---\n\n# Contrato de negocio — Pedidos\n\n## 1. En dos minutos\n\n**Fuera de alcance:**\n- Nada.\n\n## Módulos\n\n${links.map((l) => `- ${l}`).join("\n")}\n${eq.length ? tablaEq(eq) : ""}`;
+const jy = (id, rn, sellos = {}) => `cvdd: 1\nid: ${id}\ncontrato:\n  req: REQ-01\n  rn: [${rn.join(", ")}]\n${Object.keys(sellos).length ? "sello:\n" + Object.entries(sellos).map(([k, v]) => `  ${k}: { regla: "${v}" }\n`).join("") : ""}`;
+t("cobertura: sobre un índice recorre los módulos enlazados, en orden, ignorando lo que no es un módulo", () => {
+  const links = ["[Stock](stock.md)", "[Ventas](./ventas.md#reglas)", "[de nuevo](ventas.md)", "[historial](historial.md)", "[falta](falta.md)", "[web](https://ejemplo.com/a.md)", "[afuera](../afuera.md)", "[abs](/etc/b.md)", "[no md](notas.txt)"];
+  const d = cobProject("cob-idx", {
+    "bcdd/contrato.md": indice(links),
+    "bcdd/ventas.md": ventas, "bcdd/stock.md": stock, "bcdd/historial.md": "# Historial\n\nsin frontmatter\n", "afuera.md": ventas,
+    "cvdd/journeys/a/J-01.yaml": jy("J-01", ["VEN-RN-02"], { "VEN-RN-02": "sha256:0d21927f8dce" }),
+  });
+  const contrato = path.join(d, "bcdd", "contrato.md");
+  const r = cob([contrato, "--json"]);
+  eq(r.code, 0, r.err);
+  const j = JSON.parse(r.out);
+  eq(JSON.stringify(j.modulos), JSON.stringify(["stock.md", "ventas.md"]));
+  eq(JSON.stringify(j.noLeidos), JSON.stringify([{ archivo: "falta.md", motivo: "no se pudo leer el módulo" }]));
+  eq(JSON.stringify(j.conJourney), JSON.stringify([{ rn: "VEN-RN-02", journeys: ["J-01"] }]));
+  eq(JSON.stringify(j.sinJourney), JSON.stringify(["STK-RN-01", "STK-RN-02", "STK-RN-03", "STK-RN-04", "STK-RN-05", "VEN-RN-01", "VEN-RN-03", "VEN-RN-04", "VEN-RN-05"]));
+  eq(j.resumen.activas, 10);
+  const x = cob([contrato]);
+  eq(x.code, 0, x.err);
+  const ls = x.out.split("\n");
+  eq(ls[0], `BCDD cobertura → ${contrato} · ${path.join(d, "cvdd")}`);
+  eq(ls[1], "  módulos: stock.md, ventas.md");
+  yes(x.out.includes("falta.md: no se pudo leer el módulo"), x.out);
+});
+t("cobertura: un contrato de un solo archivo no trae módulos, ni en JSON ni en texto", () => {
+  const d = cobProject("cob-un-archivo", cobFiles());
+  const contrato = path.join(d, "bcdd", "contrato.md");
+  const j = JSON.parse(cob([contrato, "--json"]).out);
+  yes(!("modulos" in j), "no tiene que traer modulos");
+  yes(!cob([contrato]).out.includes("módulos:"), "no tiene que decir módulos");
+  yes(Array.isArray(j.idAnterior) && j.idAnterior.length === 0, "idAnterior vacío");
+});
+t("cobertura: un ID anterior se resuelve a la regla nueva, con el sello viejo, y se lista", () => {
+  const d = cobProject("cob-eq", {
+    "bcdd/contrato.md": indice(["[Ventas](ventas.md)"], [["RN-02", "VEN-RN-02"], ["RN-04", "VEN-RN-04"], ["RN-05", "VEN-RN-05"], ["RN-06", "VEN-RN-99"]]),
+    "bcdd/ventas.md": ventas,
+    "cvdd/journeys/a/J-01.yaml": jy("J-01", [], { "RN-02": "sha256:0d21927f8dce" }),
+    "cvdd/journeys/a/J-02.yaml": jy("J-02", ["RN-04"], { "RN-04": "sha256:000000000000" }),
+    "cvdd/journeys/a/J-03.yaml": jy("J-03", ["RN-06"], { "RN-06": "sha256:111111111111" }),
+    "cvdd/cvdd.yaml": `cvdd: 1\nsin_mision:\n  RN-05: "se ve solo en el proceso nocturno"\n`,
+  });
+  const contrato = path.join(d, "bcdd", "contrato.md");
+  const r = cob([contrato, "--json"]);
+  eq(r.code, 0, r.err);
+  const j = JSON.parse(r.out);
+  eq(JSON.stringify(j.conJourney), JSON.stringify([{ rn: "VEN-RN-02", journeys: ["J-01"] }]), "el sello viejo sin cambios no vence");
+  eq(JSON.stringify(j.vencidos), JSON.stringify([{ journey: "J-02", rn: "VEN-RN-04", cambio: ["regla"] }]));
+  eq(JSON.stringify(j.idAnterior), JSON.stringify([{ journey: "J-01", cita: "RN-02", ahora: "VEN-RN-02" }, { journey: "J-02", cita: "RN-04", ahora: "VEN-RN-04" }]));
+  eq(JSON.stringify(j.sinMision), JSON.stringify([{ rn: "VEN-RN-05", motivo: "se ve solo en el proceso nocturno" }]), "sin_mision con el ID anterior vale para el nuevo");
+  eq(JSON.stringify(j.sinJourney), JSON.stringify(["VEN-RN-01", "VEN-RN-03"]));
+  eq(JSON.stringify(j.noCorresponden), JSON.stringify([{ journey: "J-03", rn: "RN-06", estado: "no existe en el contrato" }]), "el nuevo no existe: sigue sin corresponder");
+  eq(JSON.stringify(j.resumen), JSON.stringify({ activas: 5, conJourney: 1, vencidos: 1, sinJourney: 2, sinMision: 1, noCorresponden: 1, noLeidos: 0, idAnterior: 2 }));
+  const x = cob([contrato]);
+  eq(x.code, 0, x.err);
+  const ls = x.out.split("\n");
+  yes(ls[2].endsWith(" · 0 archivos ilegibles · 2 citan un ID anterior"), ls[2]);
+  const i = ls.indexOf("Citan un ID anterior (actualizá el journey al ID nuevo)");
+  yes(i > 0, `falta la sección:\n${x.out}`);
+  eq(ls[i + 1], "  J-01 cita RN-02, que ahora es VEN-RN-02");
+  eq(ls[i + 2], "  J-02 cita RN-04, que ahora es VEN-RN-04");
+});
+t("cobertura: un contrato de un solo archivo con tabla de equivalencias también resuelve el ID anterior", () => {
+  const d = cobProject("cob-eq-unico", {
+    "bcdd/contrato.md": example + tablaEq([["RN-90", "RN-02"]]),
+    "cvdd/journeys/a/J-01.yaml": jy("J-01", ["RN-90"], { "RN-90": "sha256:0d21927f8dce" }),
+  });
+  const j = JSON.parse(cob([path.join(d, "bcdd", "contrato.md"), "--json"]).out);
+  eq(JSON.stringify(j.conJourney), JSON.stringify([{ rn: "RN-02", journeys: ["J-01"] }]));
+  eq(JSON.stringify(j.idAnterior), JSON.stringify([{ journey: "J-01", cita: "RN-90", ahora: "RN-02" }]));
+  eq(j.noCorresponden.length, 0);
+});
+t("cobertura: sobre un índice, --hashes imprime las reglas de los módulos y no necesita cvdd/", () => {
+  const d = cobProject("cob-idx-hash", { "bcdd/contrato.md": indice(["[Ventas](ventas.md)", "[falta](falta.md)"]), "bcdd/ventas.md": ventas });
+  const contrato = path.join(d, "bcdd", "contrato.md");
+  const r = cob([contrato, "--hashes"]);
+  eq(r.code, 0, r.err);
+  eq(r.out.split("\n")[1], "VEN-RN-02 regla sha256:0d21927f8dce ejemplo " + sello(example.match(/^\| RN-02 \|[^|]+\| ([^|]+) \|/m)[1]));
+  eq(r.out.trim().split("\n").length, 7);
+  const j = JSON.parse(cob([contrato, "--hashes", "--json"]).out);
+  eq(j[0].id, "VEN-RN-01");
+});
+t("cobertura: sobre un índice, fuente.contrato se compara con el índice y los códigos de salida no cambian", () => {
+  const files = (contrato) => ({ "bcdd/contrato.md": indice(["[Ventas](ventas.md)"]), "bcdd/ventas.md": ventas, "cvdd/cvdd.yaml": `cvdd: 1\nfuente: { tipo: bcdd, contrato: ${contrato} }\n` });
+  const ok = cobProject("cob-idx-fuente-ok", files("bcdd/contrato.md"));
+  eq(cob([path.join(ok, "bcdd", "contrato.md"), "--json"]).code, 0);
+  const otro = cobProject("cob-idx-fuente-otro", files("bcdd/ventas.md"));
+  const contrato = path.join(otro, "bcdd", "contrato.md");
+  const r = cob([contrato]);
+  eq(r.code, 2);
+  eq(r.out, "");
+  eq(r.err, `${path.join(otro, "cvdd", "cvdd.yaml")} rige otro contrato (fuente.contrato: bcdd/ventas.md), no ${contrato}. Pasale ese contrato o corregí fuente.contrato.\n`);
+  const sin = cobProject("cob-idx-sin", { "bcdd/contrato.md": indice(["[Ventas](ventas.md)"]), "bcdd/ventas.md": ventas });
+  const s = cob([path.join(sin, "bcdd", "contrato.md")]);
+  eq(s.code, 0);
+  eq(s.out, "No hay carpeta cvdd/: nada para revisar.\n");
 });
 
 // ---------- Instalador ----------
