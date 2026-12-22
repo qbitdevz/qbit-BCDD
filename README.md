@@ -241,7 +241,8 @@ another folder (if that folder does not exist it exits with code 2; without `--c
 folder it only says there is nothing to review), `--hashes` prints each rule's seal and `--json` gives
 JSON output. A journey that sealed only the rule text stays valid when the rule later gets an example. If CVDD runs on
 its own rule source (`fuente: { tipo: propia }` in `cvdd/cvdd.yaml`), it says this contract does not
-govern those journeys and reports nothing else.
+govern those journeys and reports nothing else. If `fuente.contrato` in `cvdd/cvdd.yaml` names a different
+contract (the path is relative to the folder that holds `cvdd/`), it exits with code 2 and reports nothing.
 
 <a id="doctor"></a>
 

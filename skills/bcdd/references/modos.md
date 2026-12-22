@@ -145,7 +145,8 @@ todavía nadie anotó. Nombralo sin juzgarlo.
 `node <carpeta de la skill>/scripts/cobertura.mjs <contrato>`. Solo lectura: no modifica nada. Si el
 proyecto tiene `cvdd/`, informa qué reglas Acordadas o Vigentes tienen una misión que las cubre, cuáles
 no y cuáles quedaron vencidas porque la regla cambió. Sin `cvdd/` no hace nada ni sugiere nada. Si CVDD declara su propia fuente de reglas
-(`tipo: propia`), avisa que este contrato no rige esos journeys y no informa nada más.
+(`tipo: propia`), avisa que este contrato no rige esos journeys y no informa nada más. Si `fuente.contrato` nombra
+otro contrato, sale con un error y no informa: corré la cobertura sobre ese contrato o corregí `cvdd/cvdd.yaml`.
 
 ## Compartir
 
