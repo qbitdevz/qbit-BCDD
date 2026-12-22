@@ -218,6 +218,118 @@ t("exportar: genera la versión para el cliente sin rutas internas", () => {
   yes(!h.includes("docs/reuniones") && !h.includes("Para quien construye") && !h.includes("Descartado"), "filtró contenido interno");
 });
 
+// ---------- Cobertura ----------
+const COB = path.join(SKILL, "scripts", "cobertura.mjs");
+const cob = (args) => { const r = spawnSync(process.execPath, [COB, ...args], { encoding: "utf8" }); return { code: r.status, out: r.stdout ?? "", err: r.stderr ?? "" }; };
+const cobLib = await import(pathToFileURL(COB).href).catch(() => ({})); // si falta, falla cada prueba y no todo el archivo
+const sello = (s) => cobLib.sello(s);
+const rn02 = "Cuando un pedido hace que el comprador supere su límite, queda frenado hasta que el encargado lo aprueba o lo rechaza.";
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [e.name + "/", ...walk(path.join(d, e.name)).map((f) => `${e.name}/${f}`)] : [e.name])).sort();
+const cobProject = (name, files) => {
+  const d = proj(name);
+  fs.mkdirSync(path.join(d, ".git"), { recursive: true }); // acota la búsqueda hacia arriba
+  for (const [f, c] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), c); }
+  return d;
+};
+t("cobertura: el sello de RN-02 es sha256:0d21927f8dce y ignora espacios, mayúsculas y tildes", () => {
+  eq(sello(rn02), "sha256:0d21927f8dce");
+  eq(sello(rn02.replace("supere", "SUPERE").replace("límite,", "limite,").replace("Cuando un", "Cuando   un  ")), "sha256:0d21927f8dce");
+  yes(sello(rn02.replace("supere", "alcance")) !== "sha256:0d21927f8dce", "cambiar una palabra tiene que cambiar el sello");
+  yes(sello(rn02.replace(/\.$/, "")) !== "sha256:0d21927f8dce", "el punto final cuenta");
+});
+t("cobertura: sin carpeta cvdd/ dice solo eso y sale con 0", () => {
+  const d = cobProject("cob-sin", { "bcdd/contrato.md": example });
+  const r = cob([path.join(d, "bcdd", "contrato.md")]);
+  eq(r.code, 0, r.err);
+  eq(r.out, "No hay carpeta cvdd/: nada para revisar.\n");
+  const j = cob([path.join(d, "bcdd", "contrato.md"), "--json"]);
+  eq(j.code, 0, j.err);
+  eq(j.out.trim(), '{"cvdd":null}');
+});
+const rn04 = example.match(/^\| RN-04 \| ([^|]+) \|/m)[1];
+const cobFiles = (extra = {}) => ({
+  "bcdd/contrato.md": example,
+  "cvdd/journeys/vendedor/J-01.yaml": `cvdd: 1\nid: J-01\ntitulo: "Un pedido que supera el crédito espera"\ncontrato:\n  version: 2\n  req: REQ-03\n  rn: [RN-02]\nsello:\n  RN-02: { regla: "sha256:0d21927f8dce" }\npasos:\n  - ancla: x\n`,
+  "cvdd/journeys/encargado/J-02.yaml": `cvdd: 1\nid: J-02\ncontrato:\n  req: REQ-02\n  rn:\n    - RN-04   # stock\nsello:\n  RN-04:\n    regla: sha256:000000000000\n`,
+  "cvdd/journeys/encargado/J-03.yaml": `cvdd: 1\nid: J-03\ncontrato: { req: REQ-09, rn: [RN-06] }\nsello:\n  RN-06: { regla: "sha256:111111111111" }\n`,
+  "cvdd/journeys/roto.yaml": "esto: [no cierra\n  - ???\n",
+  "cvdd/cvdd.yaml": `cvdd: 1\ncontrato: bcdd/contrato.md\nsin_mision:\n  RN-05: "se ve solo en el proceso nocturno"\n`,
+  ...extra,
+});
+t("cobertura: informa con journey, vencidos, sin journey, sin misión, citas que no corresponden y archivos ilegibles", () => {
+  const d = cobProject("cob-full", cobFiles());
+  const contrato = path.join(d, "bcdd", "contrato.md");
+  const r = cob([contrato, "--json"]);
+  eq(r.code, 0, r.err);
+  const j = JSON.parse(r.out);
+  eq(j.cvdd, path.join(d, "cvdd"));
+  eq(JSON.stringify(j.conJourney), JSON.stringify([{ rn: "RN-02", journeys: ["J-01"] }]));
+  eq(JSON.stringify(j.vencidos), JSON.stringify([{ journey: "J-02", rn: "RN-04", cambio: ["regla"] }]));
+  eq(JSON.stringify(j.sinJourney), JSON.stringify(["RN-01", "RN-03"]));
+  eq(JSON.stringify(j.sinMision), JSON.stringify([{ rn: "RN-05", motivo: "se ve solo en el proceso nocturno" }]));
+  eq(j.noCorresponden.length, 1);
+  eq(JSON.stringify([j.noCorresponden[0].journey, j.noCorresponden[0].rn]), JSON.stringify(["J-03", "RN-06"]));
+  yes(/a confirmar/i.test(j.noCorresponden[0].estado), `estado: ${j.noCorresponden[0].estado}`);
+  eq(j.noLeidos.length, 1);
+  eq(j.noLeidos[0].archivo, "journeys/roto.yaml");
+  eq(JSON.stringify(j.resumen), JSON.stringify({ activas: 5, conJourney: 1, vencidos: 1, sinJourney: 2, sinMision: 1, noCorresponden: 1, noLeidos: 1 }));
+  const x = cob([contrato]); // texto
+  eq(x.code, 0, x.err);
+  eq(x.out.split("\n")[0], `BCDD cobertura → ${contrato} · ${path.join(d, "cvdd")}`);
+  yes(/RN-02.*J-01/.test(x.out) && /J-02.*RN-04.*regla/.test(x.out) && /RN-05.*proceso nocturno/.test(x.out) && /J-03.*RN-06/.test(x.out) && x.out.includes("roto.yaml"), `texto incompleto:\n${x.out}`);
+  const vacio = cob([contrato, "--cvdd", path.join(d, "cvdd-vacia-no-existe")]);
+  eq(vacio.out, "No hay carpeta cvdd/: nada para revisar.\n");
+});
+t("cobertura: el ejemplo cambiado o quitado vence el journey, y se indica cuál cambió", () => {
+  const ej = example.match(/^\| RN-02 \|[^|]+\| ([^|]+) \|/m)[1];
+  const jy = (extra) => `cvdd: 1\nid: J-01\ncontrato: { rn: [RN-02] }\nsello:\n  RN-02: { regla: "sha256:0d21927f8dce", ejemplo: "${extra}" }\n`;
+  const pasa = (name, contrato, ejemploSello) => {
+    const d = cobProject(name, { "bcdd/contrato.md": contrato, "cvdd/journeys/a/J-01.yaml": jy(ejemploSello) });
+    return JSON.parse(cob([path.join(d, "bcdd", "contrato.md"), "--json"]).out);
+  };
+  {
+    eq(pasa("cob-ej-ok", example, sello(ej)).vencidos.length, 0);
+    eq(JSON.stringify(pasa("cob-ej-cambia", example.replace("$80.000", "$90.000"), sello(ej)).vencidos), JSON.stringify([{ journey: "J-01", rn: "RN-02", cambio: ["ejemplo"] }]));
+    eq(JSON.stringify(pasa("cob-ej-quitado", example.replace(ej, "—"), sello(ej)).vencidos), JSON.stringify([{ journey: "J-01", rn: "RN-02", cambio: ["ejemplo"] }]));
+    eq(JSON.stringify(pasa("cob-ej-regla", example.replace("supere", "alcance"), sello(ej)).vencidos), JSON.stringify([{ journey: "J-01", rn: "RN-02", cambio: ["regla"] }]));
+  }
+});
+t("cobertura: busca cvdd/ hacia arriba y se detiene en la raíz del repositorio", () => {
+  const d = cobProject("cob-up", { "cvdd/journeys/a/J-01.yaml": cobFiles()["cvdd/journeys/vendedor/J-01.yaml"], "docs/a/b/contrato.md": example });
+  const r = cob([path.join(d, "docs", "a", "b", "contrato.md"), "--json"]);
+  eq(JSON.parse(r.out).cvdd, path.join(d, "cvdd"));
+  const afuera = proj("cob-up-fuera", { "contrato.md": example });
+  fs.mkdirSync(path.join(afuera, "repo", ".git"), { recursive: true });
+  fs.mkdirSync(path.join(afuera, "cvdd"));
+  fs.mkdirSync(path.join(afuera, "repo", "bcdd"));
+  fs.writeFileSync(path.join(afuera, "repo", "bcdd", "contrato.md"), example);
+  eq(cob([path.join(afuera, "repo", "bcdd", "contrato.md")]).out, "No hay carpeta cvdd/: nada para revisar.\n");
+  eq(cob([path.join(afuera, "repo", "bcdd", "contrato.md"), "--cvdd", path.join(afuera, "cvdd")]).code, 0);
+});
+t("cobertura --hashes: un sello por regla (con ejemplo cuando lo hay) y no necesita cvdd/", () => {
+  const d = cobProject("cob-hash", { "bcdd/contrato.md": example });
+  const r = cob([path.join(d, "bcdd", "contrato.md"), "--hashes"]);
+  eq(r.code, 0, r.err);
+  const lines = r.out.trim().split("\n");
+  eq(lines.length, 7);
+  yes(lines.every((l) => /^[A-Z-]*RN-\d+ regla sha256:[0-9a-f]{12}( ejemplo sha256:[0-9a-f]{12})?$/.test(l)), lines.join("\n"));
+  yes(/^RN-02 regla sha256:0d21927f8dce ejemplo sha256:[0-9a-f]{12}$/.test(lines[1]), lines[1]);
+  yes(/^RN-01 regla sha256:[0-9a-f]{12}$/.test(lines[0]), `RN-01 no tiene ejemplo: ${lines[0]}`);
+  const j = JSON.parse(cob([path.join(d, "bcdd", "contrato.md"), "--hashes", "--json"]).out);
+  eq(j.length, 7);
+  eq(JSON.stringify(Object.keys(j[1])), JSON.stringify(["id", "estado", "regla", "ejemplo"]));
+  eq(j[1].regla, "sha256:0d21927f8dce");
+  eq(JSON.stringify(Object.keys(j[0])), JSON.stringify(["id", "estado", "regla"]));
+});
+t("cobertura: es de solo lectura (no crea ni cambia archivos)", () => {
+  const d = cobProject("cob-ro", cobFiles());
+  const snap = () => walk(d).map((f) => (f.endsWith("/") ? f : `${f}:${read(path.join(d, f))}`)).join("\n");
+  const antes = snap();
+  const contrato = path.join(d, "bcdd", "contrato.md");
+  for (const a of [[], ["--json"], ["--hashes"], ["--hashes", "--json"]]) eq(cob([contrato, ...a]).code, 0);
+  eq(snap(), antes);
+});
+
 // ---------- Instalador ----------
 t("install: copia la skill a ambas carpetas con manifiesto y no toca AGENTS.md", () => {
   const d = proj("p1", { "AGENTS.md": "# A\n" });
