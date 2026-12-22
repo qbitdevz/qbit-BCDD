@@ -21,6 +21,7 @@ CÓMO FUNCIONA
 
 REGLAS IMPORTANTES
 • [Regla en una línea, con su número o límite]
+  Ej.: [situación → resultado]
 • [...]
 
 QUÉ NO ENTRA EN ESTA ETAPA
@@ -42,5 +43,9 @@ Si está todo bien, respondeme "OK" y avanzamos. Si algo no es así, decime qué
 Reglas:
 - Los pasos de "Cómo funciona" salen del diagrama, en orden, como frases.
 - De las reglas, elegí las 3 a 6 que más afectan al cliente; el resto queda en el documento.
+- Una regla puede llevar su ejemplo en una segunda línea, con "Ej.:". Si el ejemplo termina en
+  "(a confirmar)", no va ahí: va a "NECESITO QUE ME CONFIRMES", como pregunta de sí/no.
 - Cada pregunta tiene que poder responderse en una línea.
 - Lo "Vigente" va junto en su bloque, nunca como una pregunta por punto.
+- Los ID no van en el mensaje. Fuera del mensaje, informá al usuario qué ID llevó: de eso depende qué
+  pasa a Acordado cuando el cliente responda.

@@ -36,6 +36,8 @@ Contrato: versión [N], [estado], actualizado el [fecha]. Código revisado: [qu�
 
 Reglas:
 - De 3 a 8 capacidades, las mismas en los bloques 1 y 2 y en el mismo orden.
+- El dato de ejemplo de cada paso sale del ejemplo aprobado de la regla (columna Ejemplo, sin "(a confirmar)").
+  Si no hay, el dato es tuyo y lleva "propuesto por el agente".
 - Los pasos de prueba salen de leer el código: si no ejecutaste la aplicación, decilo arriba y no
   afirmes que algo funciona.
 - Un bloque sin nada que decir lleva "Nada para señalar"; no se borra.
