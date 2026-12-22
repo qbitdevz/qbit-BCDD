@@ -1,10 +1,10 @@
 # BCDD — instalación en un comando (Windows PowerShell 5.1+ / PowerShell 7).
 #
-#   irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1 | iex
 #
 # Con opciones o con otro comando:
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1))) --with-rule
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1))) doctor
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1))) --with-rule
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1))) doctor
 #   (o bien: $env:BCDD_ARGS = 'doctor'; irm ... | iex)
 #
 # Volver a ejecutarlo actualiza a la última versión.
@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 
-$Repo = if ($env:BCDD_REPO) { $env:BCDD_REPO } else { 'qbitdevz/bcdd' }
+$Repo = if ($env:BCDD_REPO) { $env:BCDD_REPO } else { 'qbitdevz/qbit-BCDD' }
 $Ref = if ($env:BCDD_REF) { $env:BCDD_REF } else { 'main' }
 $BcddDir = if ($env:BCDD_HOME) { $env:BCDD_HOME } else { Join-Path $HOME '.bcdd' }
 $Url = if ($env:BCDD_ZIP_URL) { $env:BCDD_ZIP_URL } else { "https://github.com/$Repo/archive/$Ref.zip" }

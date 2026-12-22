@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // BCDD lint: valida un contrato de negocio. Sin dependencias. Node 18+.
-//   node lint.mjs <contrato.md> [--json]
-// Sale con 1 si hay errores. Las advertencias no cortan.
+//   node lint.mjs <contrato.md> [--json] [--hoy AAAA-MM-DD]
+// Sale con 1 si hay errores. Las advertencias y las notas ("i ") no cortan.
+// --hoy fija la fecha de referencia del aviso de "Vigente" sin confirmar (por defecto, hoy en UTC).
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const norm = (s) =>
   String(s ?? "")
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
 
@@ -50,7 +51,7 @@ export function splitSections(text) {
   return out;
 }
 
-export function parseTable(section) {
+export function parseTableHead(section) {
   const rows = [];
   for (const line of (section ?? "").split(/\r?\n/)) {
     if (!/^\s*\|/.test(line)) continue;
@@ -58,20 +59,60 @@ export function parseTable(section) {
     if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
     rows.push(cells);
   }
-  return rows.slice(1); // sin encabezado
+  return { head: rows[0] ?? [], rows: rows.slice(1) };
 }
+export const parseTable = (section) => parseTableHead(section).rows; // sin encabezado
+
+// Las columnas se leen por nombre de encabezado; si falta alguna obligatoria, por posición según la cantidad.
+const COLS = {
+  rules: { id: ["id"], texto: ["regla", "rule"], ejemplo: ["ejemplo", "example"], est: ["estado", "status", "state"], fuente: ["fuente", "source"] },
+  reqs: { id: ["id"], texto: ["requisito", "requirement"], est: ["estado", "status", "state"], cambio: ["cambio", "change"], listo: ["listo cuando", "done when", "ready when"], reglas: ["reglas", "rules"], fuente: ["fuente", "source"] },
+};
+const REQUIRED = { rules: ["id", "texto", "est", "fuente"], reqs: ["id", "texto", "est", "cambio", "listo", "reglas", "fuente"] };
+const LAYOUT = {
+  rules: { 4: ["id", "texto", "est", "fuente"], 5: ["id", "texto", "ejemplo", "est", "fuente"] },
+  reqs: { 7: ["id", "texto", "est", "cambio", "listo", "reglas", "fuente"] },
+};
+function readTable(section, kind) {
+  const { head, rows } = parseTableHead(section);
+  const names = head.map((h) => norm(h).replace(/\s+/g, " "));
+  let idx = Object.fromEntries(Object.entries(COLS[kind]).map(([k, al]) => [k, names.findIndex((n) => al.includes(n))]));
+  if (REQUIRED[kind].some((k) => idx[k] < 0)) {
+    const lay = LAYOUT[kind][head.length] ?? Object.values(LAYOUT[kind])[0];
+    idx = Object.fromEntries(Object.keys(COLS[kind]).map((k) => [k, lay.indexOf(k)]));
+  }
+  return rows.map((cells) => ({ ...Object.fromEntries(Object.entries(idx).map(([k, i]) => [k, i >= 0 ? cells[i] : undefined])), cells, ncols: head.length }));
+}
+export const readRules = (section) => readTable(section, "rules"); // {id, texto, ejemplo?, est, fuente}
+export const readReqs = (section) => readTable(section, "reqs"); // {id, texto, est, cambio, listo, reglas, fuente}
 
 const stripCode = (s) => (s ?? "").replace(/```[\s\S]*?```/g, "").replace(/<!--[\s\S]*?-->/g, "");
 const empty = (c) => !c || /^[—–-]+$/.test(c.trim());
+const DELIVERED = ["entregado", "delivered"];
+const BUILDABLE = ["acordado", "agreed", "vigente", "in force"]; // lo que se construye aunque dependa de algo pendiente
+const DAY = 86400000;
+const isoDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s ?? "") && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) ? Date.parse(`${s}T00:00:00Z`) : null);
 
-export function lintContract(text) {
+export function lintContract(text, { hoy } = {}) {
   const errors = [];
   const warnings = [];
+  const notes = [];
   const E = (m) => errors.push(m);
   const W = (m) => warnings.push(m);
+  const N = (m) => notes.push(m);
+  const today = isoDay(hoy) ?? isoDay(new Date().toISOString().slice(0, 10));
+  // "Vigente" que nadie del cliente confirmó: avisa a los 30 días; el silencio nunca cuenta como aprobación.
+  const stale = (id, est, fuente) => {
+    const f = norm(fuente);
+    if (!IN_FORCE.includes(norm(est)) || !/\b(equipo|team)\b/.test(f)) return;
+    const date = f.slice(f.search(/\b(equipo|team)\b/)).match(/\d{4}-\d{2}-\d{2}/)?.[0];
+    if (!date || isoDay(date) === null) return W(`${id}: "Vigente" sin fecha de declaración (equipo · nombre · AAAA-MM-DD).`);
+    const days = Math.floor((today - isoDay(date)) / DAY);
+    if (days > 30) W(`${id}: "Vigente" desde ${date} (${days} días) sin confirmación del cliente: compartilo para que lo confirme; el silencio no cuenta como aprobación.`);
+  };
 
   const fm = parseFrontmatter(text);
-  if (!fm) return { errors: ["No tiene frontmatter (bloque --- al inicio)."], warnings, summary: {} };
+  if (!fm) return { errors: ["No tiene frontmatter (bloque --- al inicio)."], warnings, notes, summary: {} };
   if (fm.bcdd !== "1") E('Frontmatter: falta `bcdd: 1`.');
   for (const k of ["proyecto", "version", "estado", "actualizado"]) if (!fm[k]) E(`Frontmatter: falta \`${k}\`.`);
   if (fm.version && !/^\d+$/.test(fm.version)) E("Frontmatter: `version` tiene que ser un número entero.");
@@ -79,7 +120,13 @@ export function lintContract(text) {
   if (fm.estado && !["borrador", "aprobado", "draft", "approved"].includes(estado)) E("Frontmatter: `estado` tiene que ser `borrador` o `aprobado`.");
   if (fm.actualizado && !/^\d{4}-\d{2}-\d{2}$/.test(fm.actualizado)) E("Frontmatter: `actualizado` tiene que tener formato AAAA-MM-DD.");
   if (["aprobado", "approved"].includes(estado) && !fm.aprobado_equipo) E("Estado `aprobado` sin `aprobado_equipo` (quién y cuándo).");
-  if (["borrador", "draft"].includes(estado) && (fm.aprobado_equipo || fm.aprobado_cliente)) W("Está en `borrador` pero conserva aprobaciones: vaciá `aprobado_equipo` y `aprobado_cliente`.");
+  for (const k of ["aprobado_equipo", "aprobado_cliente"]) {
+    if (!fm[k]) continue;
+    const v = fm[k].match(/\bv(\d+)\b/i)?.[1];
+    if (v === undefined) W(`\`${k}\` no dice qué versión aprobó (agregá · v${fm.version}).`);
+    else if (["aprobado", "approved"].includes(estado) && v !== fm.version) W(`\`${k}\` aprobó la v${v}, pero el contrato está en la v${fm.version}.`);
+    else if (["borrador", "draft"].includes(estado) && v === fm.version) W(`\`${k}\` ya aprobó la v${v}, pero el contrato sigue en \`borrador\`: pasá el estado a \`aprobado\` o vaciá la aprobación.`);
+  }
 
   const sec = splitSections(text);
   const index = !sec["3"] && !sec["4"] && /\]\([^)]+\.md\)/.test(text); // contrato índice de módulos
@@ -92,21 +139,24 @@ export function lintContract(text) {
   }
   if (sec["2"] && !/```mermaid/.test(sec["2"])) E("La sección 2 no tiene un diagrama Mermaid.");
 
-  const rules = parseTable(sec["3"]);
-  const reqs = parseTable(sec["4"]);
+  const rules = readRules(sec["3"]);
+  const reqs = readReqs(sec["4"]);
   const ruleIds = new Set();
   const usedRules = new Set();
 
   if (sec["3"] && rules.length === 0) E("La sección 3 no tiene ninguna regla de negocio.");
   for (const r of rules) {
-    const [id, texto, est, fuente] = r;
+    const { id, texto, ejemplo, est, fuente } = r;
     if (!/^([A-Z]{2,5}-)?RN-\d+$/.test(id ?? "")) { E(`Regla con ID inválido: "${id}".`); continue; }
     if (ruleIds.has(id)) E(`ID de regla repetido: ${id}.`);
     ruleIds.add(id);
+    if (r.cells.length !== r.ncols) { E(`${id}: la fila tiene ${r.cells.length} columnas y el encabezado ${r.ncols}.`); continue; }
     if (empty(texto)) E(`${id}: la regla está vacía.`);
     if (!RULE_STATES.includes(norm(est))) E(`${id}: estado "${est}" inválido (A confirmar · Vigente · Acordada · Descartada).`);
     if (empty(fuente)) E(`${id}: falta la fuente.`);
     if (undeclared(est, fuente)) W(`${id}: ${UNDECLARED}`);
+    stale(id, est, fuente);
+    if (!empty(ejemplo) && !/→|->/.test(ejemplo)) W(`${id}: el ejemplo tiene que tener la forma "situación → resultado".`);
     if (/a definir|to be defined|tbd/i.test(texto ?? "") && !["a confirmar", "to confirm"].includes(norm(est))) W(`${id}: tiene un valor "a definir" pero no está "A confirmar".`);
   }
   if (rules.length > 12) W(`Hay ${rules.length} reglas; por encima de 12 conviene agrupar o dividir por módulo.`);
@@ -115,10 +165,11 @@ export function lintContract(text) {
   let active = 0;
   if (sec["4"] && reqs.length === 0) E("La sección 4 no tiene ningún requisito.");
   for (const r of reqs) {
-    const [id, texto, est, cambio, listo, reglas, fuente] = r;
+    const { id, texto, est, cambio, listo, reglas, fuente } = r;
     if (!/^([A-Z]{2,5}-)?REQ-\d+$/.test(id ?? "")) { E(`Requisito con ID inválido: "${id}".`); continue; }
     if (reqIds.has(id)) E(`ID de requisito repetido: ${id}.`);
     reqIds.add(id);
+    if (r.cells.length !== r.ncols) { E(`${id}: la fila tiene ${r.cells.length} columnas y el encabezado ${r.ncols}.`); continue; }
     if (empty(texto)) E(`${id}: el requisito está vacío.`);
     const e = norm(est);
     if (!REQ_STATES.includes(e)) E(`${id}: estado "${est}" inválido (A confirmar · Vigente · Acordado · Entregado · Descartado).`);
@@ -129,13 +180,30 @@ export function lintContract(text) {
     if (!dead && /funciona bien|validado en demo|works (fine|well)|ok en demo/i.test(listo ?? "")) W(`${id}: "Listo cuando" no es comprobable ("${listo}").`);
     if (empty(fuente)) E(`${id}: falta la fuente.`);
     if (undeclared(est, fuente)) W(`${id}: ${UNDECLARED}`);
+    stale(id, est, fuente);
+    if (DELIVERED.includes(e) && !/\b(entregado|delivered)\s*:/i.test(fuente ?? "")) W(`${id}: "Entregado" sin evidencia: sumá a la fuente "entregado: nombre · fecha · medio".`);
     for (const ref of (reglas ?? "").match(/([A-Z]{2,5}-)?RN-\d+/g) ?? []) {
       usedRules.add(ref);
       if (!ruleIds.has(ref)) E(`${id}: referencia a ${ref}, que no existe en la sección 3.`);
     }
   }
   for (const r of rules) {
-    if (["acordada", "agreed"].includes(norm(r[2])) && !usedRules.has(r[0])) W(`${r[0]}: regla Acordada que ningún requisito aplica.`);
+    if (["acordada", "agreed"].includes(norm(r.est)) && !usedRules.has(r.id)) W(`${r.id}: regla Acordada que ningún requisito aplica.`);
+  }
+  // Dependencias pendientes: se construye sin esa parte (nota, no advertencia).
+  const pending = new Set(rules.filter((r) => ["a confirmar", "to confirm"].includes(norm(r.est))).map((r) => r.id));
+  const buildable = new Set(reqs.filter((r) => BUILDABLE.includes(norm(r.est))).map((r) => r.id));
+  for (const r of reqs) {
+    if (!buildable.has(r.id)) continue;
+    for (const ref of new Set((r.reglas ?? "").match(/([A-Z]{2,5}-)?RN-\d+/g) ?? []))
+      if (pending.has(ref)) N(`${r.id} aplica ${ref}, que está "A confirmar": se construye sin esa regla hasta que se confirme.`);
+  }
+  for (const line of stripCode(sec["1"]).split(/\r?\n/)) {
+    const p = line.match(/\*\*(P-\d+):?\*\*/)?.[1];
+    const frena = line.match(/\b(?:frena|blocks)\s*:(.*)$/i)?.[1];
+    if (!p || !frena) continue;
+    for (const ref of new Set(frena.match(/([A-Z]{2,5}-)?REQ-\d+/g) ?? []))
+      if (buildable.has(ref)) N(`${p} frena ${ref}: se construye sin la parte que depende de esa respuesta.`);
   }
   if (active > 20) W(`Hay ${active} requisitos activos; por encima de 20 conviene dividir por módulo.`);
 
@@ -154,16 +222,20 @@ export function lintContract(text) {
   return {
     errors,
     warnings,
+    notes,
     summary: { proyecto: fm.proyecto, version: fm.version, estado: fm.estado, reglas: rules.length, requisitos: reqs.length, activos: active, preguntas: questions },
   };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
-  const file = process.argv.slice(2).find((a) => !a.startsWith("--"));
+  const hi = process.argv.indexOf("--hoy");
+  const hoy = hi >= 0 ? process.argv[hi + 1] : undefined;
+  const file = process.argv.slice(2).find((a, i) => !a.startsWith("--") && (hi < 0 || i + 2 !== hi + 1));
   const json = process.argv.includes("--json");
-  if (!file) { console.error("Uso: node lint.mjs <contrato.md> [--json]"); process.exit(2); }
+  if (!file) { console.error("Uso: node lint.mjs <contrato.md> [--json] [--hoy AAAA-MM-DD]"); process.exit(2); }
+  if (hi >= 0 && isoDay(hoy) === null) { console.error("--hoy tiene que tener formato AAAA-MM-DD."); process.exit(2); }
   if (!fs.existsSync(file)) { console.error(`No existe ${file}`); process.exit(2); }
-  const res = lintContract(fs.readFileSync(file, "utf8"));
+  const res = lintContract(fs.readFileSync(file, "utf8"), { hoy });
   if (json) console.log(JSON.stringify(res, null, 2));
   else {
     const s = res.summary;
@@ -171,6 +243,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     if (s.proyecto) console.log(`  ${s.proyecto} · v${s.version} · ${s.estado} · ${s.reglas} reglas · ${s.requisitos} requisitos (${s.activos} activos) · ${s.preguntas} preguntas abiertas\n`);
     res.errors.forEach((e) => console.log(`✖ ${e}`));
     res.warnings.forEach((w) => console.log(`! ${w}`));
+    res.notes.forEach((n) => console.log(`i ${n}`));
     if (!res.errors.length && !res.warnings.length) console.log("✔ Sin observaciones.");
     else console.log(`\n${res.errors.length} errores, ${res.warnings.length} advertencias.`);
   }

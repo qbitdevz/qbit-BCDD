@@ -4,7 +4,7 @@
 // No incluye fuentes, rutas internas ni la sección "Para quien construye".
 import fs from "node:fs";
 import path from "node:path";
-import { parseFrontmatter, splitSections, parseTable } from "./lint.mjs";
+import { parseFrontmatter, splitSections, readRules, readReqs } from "./lint.mjs";
 
 const args = process.argv.slice(2);
 const file = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--out");
@@ -14,7 +14,7 @@ if (!file || !fs.existsSync(file)) { console.error("Uso: node exportar.mjs <cont
 const text = fs.readFileSync(file, "utf8");
 const fm = parseFrontmatter(text) ?? {};
 const sec = splitSections(text);
-const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>");
 const title = (n) => (text.match(new RegExp(`^## ${n}\\.\\s*(.+)$`, "m")) ?? [])[1] ?? "";
@@ -37,7 +37,7 @@ function mdBlock(md) {
 function table(head, rows) {
   if (!rows.length) return "";
   return `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows
-    .map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`)
+    .map((r) => `<tr>${r.map((c) => `<td>${c?.html ?? inline(c)}</td>`).join("")}</tr>`)
     .join("")}</tbody></table>`;
 }
 
@@ -56,8 +56,9 @@ function flowSteps(src) {
   return steps.length ? `<ol class="steps">${steps.map((x) => `<li>${x}</li>`).join("")}</ol>` : `<pre>${esc(src)}</pre>`;
 }
 const dead = ["descartada", "descartado", "discarded"];
-const rules = parseTable(sec["3"]).filter((r) => !dead.includes(norm(r[2]))).map((r) => [r[0], r[1], r[2]]);
-const reqs = parseTable(sec["4"]).filter((r) => !dead.includes(norm(r[2]))).map((r) => [r[0], r[1], r[2], r[4]]);
+const noEx = (c) => !c || /^[—–-]+$/.test(c.trim());
+const rules = readRules(sec["3"]).filter((r) => !dead.includes(norm(r.est))).map((r) => [r.id, { html: `${inline(r.texto)}${noEx(r.ejemplo) ? "" : `<div class="ej">Ejemplo: ${inline(r.ejemplo)}</div>`}` }, r.est]);
+const reqs = readReqs(sec["4"]).filter((r) => !dead.includes(norm(r.est))).map((r) => [r.id, r.texto, r.est, r.listo]);
 const lastChange = ((sec["5"] ?? "").match(/### v[\s\S]*?(?=\n### v|$)/) ?? [""])[0];
 const changeTitle = (lastChange.match(/^### (.+)$/m) ?? [])[1] ?? "";
 const changeBody = lastChange.replace(/^### .+$/m, "");
@@ -84,6 +85,7 @@ th{color:var(--soft);font-weight:600;font-size:.82rem;text-transform:uppercase;l
 td:first-child{white-space:nowrap;color:var(--soft);font-variant-numeric:tabular-nums}
 .diagram{text-align:center;overflow-x:auto}.steps{padding-left:1.4rem}.steps em{color:var(--soft)}
 td:nth-child(3){white-space:nowrap}
+.ej{margin-top:4px;color:var(--soft);font-size:.88rem}
 footer{margin-top:28px;padding:16px 20px;border:2px solid var(--accent);border-radius:10px;background:var(--card)}
 .gen{margin-top:22px;color:var(--soft);font-size:.8rem;text-align:center}
 @media print{body{background:#fff}section,footer{break-inside:avoid;border-color:#bbb}main{padding:0}}

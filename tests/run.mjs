@@ -115,7 +115,7 @@ t('lint: acepta "Vigente" en reglas y requisitos, sin exigir "Listo cuando"', ()
     .replace("| A confirmar | equipo |\n| RN-07", "| Vigente | equipo · Ana · 2026-04-01 |\n| RN-07")
     .replace(/(\| REQ-02 \|[^|]+\|) [^|]+ (\|[^|]+\|)[^|]+\|/, "$1 Vigente $2 — |");
   yes(/\| REQ-02 \|[^|]+\| Vigente \|[^|]+\| — \|/.test(s), "la mutación de prueba no cambió nada");
-  const r = lintContract(s);
+  const r = lintContract(s, { hoy: "2026-04-15" });
   eq(r.errors.join(" | "), "", "Vigente no tiene que dar errores:");
   eq(r.warnings.join(" | "), "", "Vigente declarado por una persona no tiene que advertir:");
   eq(r.summary.activos, lintContract(example).summary.activos, "un requisito Vigente sigue contando como activo:");
@@ -130,7 +130,7 @@ t('lint advierte "Vigente" con fuente solo `código`, sin quién lo declaró', (
 t("lint: los avisos de tamaño saltan justo por encima de 12 reglas, 20 requisitos activos y 5 versiones", () => {
   // El ejemplo tiene 7 reglas, 4 requisitos activos y 2 versiones.
   const rows = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("\n");
-  const withRules = (n) => example.replace(/^(\| RN-07 .*)$/m, (l) => `${l}\n${rows(n - 7, (i) => `| RN-${20 + i} | Regla extra ${i}. | A confirmar | equipo |`)}`);
+  const withRules = (n) => example.replace(/^(\| RN-07 .*)$/m, (l) => `${l}\n${rows(n - 7, (i) => `| RN-${20 + i} | Regla extra ${i}. | — | A confirmar | equipo |`)}`);
   const withReqs = (n) => example.replace(/^(\| REQ-05 .*)$/m, (l) => `${l}\n${rows(n - 4, (i) => `| REQ-${20 + i} | Pedido extra ${i} | A confirmar | Nuevo | Se ve el dato extra ${i} | — | equipo |`)}`);
   const withVersions = (n) => example.replace(/^### v1 /m, (l) => `${rows(n - 2, (i) => `### v${50 + i} — extra\n\n- cambio ${i}\n`)}\n${l}`);
   const warns = (s, re) => lintContract(s).warnings.some((w) => re.test(w));
@@ -139,6 +139,84 @@ t("lint: los avisos de tamaño saltan justo por encima de 12 reglas, 20 requisit
   yes(!warns(withReqs(20), Q) && warns(withReqs(21), Q), "requisitos: 20 no avisa, 21 avisa");
   yes(!warns(withVersions(5), V) && warns(withVersions(6), V), "versiones: 5 no avisa, 6 avisa");
   eq(lintContract(withVersions(6)).errors.join(" | "), "", "las mutaciones no tienen que generar errores");
+  eq(lintContract(withRules(13)).errors.join(" | "), "", "las reglas agregadas no tienen que generar errores");
+});
+
+// Ejemplo por regla (0.5): columna opcional en la sección 3, leída por encabezado.
+const rulesHead = "| ID | Regla | Ejemplo | Estado | Fuente |";
+t("lint: el ejemplo trae la columna Ejemplo y los contratos de 4 columnas siguen siendo válidos", () => {
+  yes(example.includes(rulesHead), "el contrato de ejemplo no tiene la columna Ejemplo");
+  const old = read(path.join(ROOT, "tests", "fixtures", "esperado-v1.md"));
+  yes(old.includes("| ID | Regla | Estado | Fuente |"), "la prueba necesita un contrato de 4 columnas");
+  eq(lintContract(old).errors.join(" | "), "", "4 columnas:");
+});
+t("lint: las columnas se leen por encabezado, no por posición", () => {
+  // Mueve Ejemplo al final en el encabezado y en cada fila de la sección 3.
+  const moved = example.replace(/^\| (RN-\d+|ID) \|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|$/gm, "| $1 |$2|$4|$5|$3|");
+  yes(moved.includes("| ID | Regla | Estado | Fuente | Ejemplo |"), "la mutación de prueba no cambió nada");
+  eq(lintContract(moved).errors.join(" | "), "", "con Ejemplo al final:");
+  eq(lintContract(moved).warnings.join(" | "), lintContract(example).warnings.join(" | "), "mismas advertencias:");
+});
+t("lint: una fila con distinta cantidad de columnas que el encabezado es error", () => {
+  const s = example.replace(/^(\| RN-05 \|[^|]*\|)[^|]*\|/m, "$1");
+  yes(s !== example, "la mutación de prueba no cambió nada");
+  yes(lintContract(s).errors.some((e) => /RN-05: la fila tiene 4 columnas y el encabezado 5/.test(e)), lintContract(s).errors.join(" | "));
+});
+t('lint advierte un ejemplo sin la forma "situación → resultado", y acepta "—" o vacío', () => {
+  const s = example.replace("pide $80.000 → el pedido", "pide $80.000 y el pedido");
+  yes(s !== example, "la mutación de prueba no cambió nada");
+  yes(lintContract(s).warnings.some((w) => /RN-02: el ejemplo tiene que tener la forma "situación → resultado"/.test(w)), "no advirtió");
+  eq(lintContract(s).errors.join(" | "), "", "es advertencia, no error:");
+});
+
+// Evidencia de entrega, aprobación por versión, dependencias y Vigente sin confirmar (0.5).
+const reqRow = (s, id, est, fuente) => s.replace(new RegExp(`^(\\| ${id} \\|[^|]+\\|)[^|]+(\\|[^|]+\\|[^|]+\\|[^|]+\\|)[^|]+\\|$`, "m"), `$1 ${est} $2 ${fuente} |`);
+t('lint advierte un requisito "Entregado" sin evidencia, y no cuando la trae', () => {
+  const bare = reqRow(example, "REQ-02", "Entregado", "docs/reuniones/2026-03-03-inicio.md · min 20");
+  const ok = reqRow(example, "REQ-02", "Entregado", "docs/reuniones/2026-03-03-inicio.md · min 20 · entregado: Ana Pérez · 2026-04-02 · misión CVDD J-07 · cvdd/aceptaciones/2026-04-02-J-07.json");
+  yes(bare !== example && ok !== example, "la mutación de prueba no cambió nada");
+  const W = /REQ-02: "Entregado" sin evidencia/;
+  yes(lintContract(bare).warnings.some((w) => W.test(w)), "no advirtió");
+  yes(!lintContract(ok).warnings.some((w) => W.test(w)), "advirtió aunque hay evidencia");
+  eq(lintContract(ok).errors.join(" | "), "", "sin errores:");
+});
+t("lint: las aprobaciones dicen qué versión aprobaron", () => {
+  const ap = (eqp, cli = "") => example.replace("estado: borrador", "estado: aprobado").replace("aprobado_equipo:\n", `aprobado_equipo: ${eqp}\n`).replace("aprobado_cliente:\n", `aprobado_cliente: ${cli}\n`);
+  const warns = (s) => lintContract(s).warnings.filter((w) => /aprob/.test(w));
+  eq(warns(ap("Leandro · 2026-03-18 · v2", "Marta · 2026-03-19 · WhatsApp · v2")).join(" | "), "", "versión correcta:");
+  yes(warns(ap("Leandro · 2026-03-18")).some((w) => /`aprobado_equipo` no dice qué versión/.test(w)), "no advirtió la falta de versión");
+  yes(warns(ap("Leandro · 2026-03-18 · v2", "Marta · 2026-03-10 · mail · v1")).some((w) => /`aprobado_cliente` aprobó la v1, pero el contrato está en la v2/.test(w)), "no advirtió la versión vieja");
+  // En borrador, la aprobación de una versión anterior se conserva sin aviso.
+  const draft = example.replace("aprobado_equipo:\n", "aprobado_equipo: Leandro · 2026-03-05 · v1\n");
+  eq(warns(draft).join(" | "), "", "borrador con aprobación anterior:");
+  yes(warns(draft.replace("· v1", "· v2")).some((w) => /borrador/.test(w)), "borrador con la versión actual aprobada tiene que avisar");
+});
+t("lint: las dependencias pendientes son notas, no advertencias", () => {
+  const r = lintContract(example);
+  yes(r.notes.some((n) => /REQ-03 aplica RN-07, que está "A confirmar": se construye sin esa regla/.test(n)), r.notes.join(" | "));
+  yes(r.notes.some((n) => /P-01 frena REQ-03: se construye sin la parte que depende de esa respuesta/.test(n)), r.notes.join(" | "));
+  yes(!r.notes.some((n) => /REQ-04/.test(n)), "REQ-04 está A confirmar: no se construye, no es una dependencia");
+});
+t('lint advierte lo "Vigente" sin confirmar después de 30 días, y sin fecha', () => {
+  const s = example.replace("| A confirmar | equipo |\n| RN-07", "| Vigente | equipo · Ana · 2026-04-01 |\n| RN-07");
+  const W = /RN-06: "Vigente" desde 2026-04-01/;
+  yes(!lintContract(s, { hoy: "2026-05-01" }).warnings.some((w) => W.test(w)), "a los 30 días todavía no avisa");
+  yes(lintContract(s, { hoy: "2026-05-02" }).warnings.some((w) => W.test(w) && /31 días/.test(w)), "a los 31 días tiene que avisar");
+  const nodate = s.replace("equipo · Ana · 2026-04-01", "equipo · Ana");
+  yes(lintContract(nodate, { hoy: "2026-04-02" }).warnings.some((w) => /RN-06: "Vigente" sin fecha/.test(w)), "no advirtió la falta de fecha");
+});
+
+t("lint CLI: --hoy funciona antes o después del contrato, y rechaza una fecha inválida", () => {
+  const LINT = path.join(SKILL, "scripts", "lint.mjs"), ej = path.join(SKILL, "assets", "ejemplo-contrato.md");
+  const cli = (args) => spawnSync(process.execPath, [LINT, ...args], { encoding: "utf8" });
+  for (const args of [["--hoy", "2026-05-01", ej], [ej, "--hoy", "2026-05-01"]]) { const r = cli(args); eq(r.status, 0, `${args.join(" ")}: ${r.stderr}`); yes(r.stdout.includes("BCDD lint →"), r.stdout); }
+  const bad = cli([ej, "--hoy", "2026-13-99"]);
+  eq(bad.status, 2, "fecha inválida");
+  yes(/--hoy tiene que tener formato AAAA-MM-DD/.test(bad.stderr), bad.stderr);
+});
+t("lint: la plantilla recién copiada no da advertencias de aprobación", () => {
+  const w = lintContract(read(path.join(SKILL, "assets", "plantilla-contrato.md"))).warnings.filter((x) => /aprob/i.test(x));
+  eq(w.join(" | "), "", "advertencias de aprobación en la plantilla:");
 });
 
 // ---------- Exportar ----------
@@ -148,7 +226,140 @@ t("exportar: genera la versión para el cliente sin rutas internas", () => {
   eq(r.status, 0, r.stderr);
   const h = read(out);
   yes(h.includes("Pedidos Distribuidora Norte") && h.includes("RN-02") && h.includes("class=\"steps\""), "falta contenido");
+  yes(h.includes("Almacén Sur tiene $50.000") && h.includes('class="ej"'), "falta el ejemplo de la regla");
+  yes(/<td>Acordada<\/td>/.test(h), "la columna Estado tiene que seguir mostrando el estado");
   yes(!h.includes("docs/reuniones") && !h.includes("Para quien construye") && !h.includes("Descartado"), "filtró contenido interno");
+});
+
+// ---------- Cobertura ----------
+const COB = path.join(SKILL, "scripts", "cobertura.mjs");
+const cob = (args) => { const r = spawnSync(process.execPath, [COB, ...args], { encoding: "utf8" }); return { code: r.status, out: r.stdout ?? "", err: r.stderr ?? "" }; };
+const cobLib = await import(pathToFileURL(COB).href).catch(() => ({})); // si falta, falla cada prueba y no todo el archivo
+const sello = (s) => cobLib.sello(s);
+const rn02 = "Cuando un pedido hace que el comprador supere su límite, queda frenado hasta que el encargado lo aprueba o lo rechaza.";
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [e.name + "/", ...walk(path.join(d, e.name)).map((f) => `${e.name}/${f}`)] : [e.name])).sort();
+const cobProject = (name, files) => {
+  const d = proj(name);
+  fs.mkdirSync(path.join(d, ".git"), { recursive: true }); // acota la búsqueda hacia arriba
+  for (const [f, c] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), c); }
+  return d;
+};
+t("cobertura: el sello de RN-02 es sha256:0d21927f8dce y ignora espacios, mayúsculas y tildes", () => {
+  eq(sello(rn02), "sha256:0d21927f8dce");
+  eq(sello(rn02.replace("supere", "SUPERE").replace("límite,", "limite,").replace("Cuando un", "Cuando   un  ")), "sha256:0d21927f8dce");
+  yes(sello(rn02.replace("supere", "alcance")) !== "sha256:0d21927f8dce", "cambiar una palabra tiene que cambiar el sello");
+  yes(sello(rn02.replace(/\.$/, "")) !== "sha256:0d21927f8dce", "el punto final cuenta");
+});
+t("cobertura: sin carpeta cvdd/ dice solo eso y sale con 0", () => {
+  const d = cobProject("cob-sin", { "bcdd/contrato.md": example });
+  const r = cob([path.join(d, "bcdd", "contrato.md")]);
+  eq(r.code, 0, r.err);
+  eq(r.out, "No hay carpeta cvdd/: nada para revisar.\n");
+  const j = cob([path.join(d, "bcdd", "contrato.md"), "--json"]);
+  eq(j.code, 0, j.err);
+  eq(j.out.trim(), '{"cvdd":null}');
+});
+const rn04 = example.match(/^\| RN-04 \| ([^|]+) \|/m)[1];
+const cobFiles = (extra = {}) => ({
+  "bcdd/contrato.md": example,
+  "cvdd/journeys/vendedor/J-01.yaml": `cvdd: 1\nid: J-01\ntitulo: "Un pedido que supera el crédito espera"\ncontrato:\n  version: 2\n  req: REQ-03\n  rn: [RN-02]\nsello:\n  RN-02: { regla: "sha256:0d21927f8dce" }\npasos:\n  - ancla: x\n`,
+  "cvdd/journeys/encargado/J-02.yaml": `cvdd: 1\nid: J-02\ncontrato:\n  req: REQ-02\n  rn:\n    - RN-04   # stock\nsello:\n  RN-04:\n    regla: sha256:000000000000\n`,
+  "cvdd/journeys/encargado/J-03.yaml": `cvdd: 1\nid: J-03\ncontrato: { req: REQ-09, rn: [RN-06] }\nsello:\n  RN-06: { regla: "sha256:111111111111" }\n`,
+  "cvdd/journeys/roto.yaml": "esto: [no cierra\n  - ???\n",
+  "cvdd/cvdd.yaml": `cvdd: 1\ncontrato: bcdd/contrato.md\nsin_mision:\n  RN-05: "se ve solo en el proceso nocturno"\n`,
+  ...extra,
+});
+t("cobertura: informa con journey, vencidos, sin journey, sin misión, citas que no corresponden y archivos ilegibles", () => {
+  const d = cobProject("cob-full", cobFiles());
+  const contrato = path.join(d, "bcdd", "contrato.md");
+  const r = cob([contrato, "--json"]);
+  eq(r.code, 0, r.err);
+  const j = JSON.parse(r.out);
+  eq(j.cvdd, path.join(d, "cvdd"));
+  eq(JSON.stringify(j.conJourney), JSON.stringify([{ rn: "RN-02", journeys: ["J-01"] }]));
+  eq(JSON.stringify(j.vencidos), JSON.stringify([{ journey: "J-02", rn: "RN-04", cambio: ["regla"] }]));
+  eq(JSON.stringify(j.sinJourney), JSON.stringify(["RN-01", "RN-03"]));
+  eq(JSON.stringify(j.sinMision), JSON.stringify([{ rn: "RN-05", motivo: "se ve solo en el proceso nocturno" }]));
+  eq(j.noCorresponden.length, 1);
+  eq(JSON.stringify([j.noCorresponden[0].journey, j.noCorresponden[0].rn]), JSON.stringify(["J-03", "RN-06"]));
+  yes(/a confirmar/i.test(j.noCorresponden[0].estado), `estado: ${j.noCorresponden[0].estado}`);
+  eq(j.noLeidos.length, 1);
+  eq(j.noLeidos[0].archivo, "journeys/roto.yaml");
+  eq(JSON.stringify(j.resumen), JSON.stringify({ activas: 5, conJourney: 1, vencidos: 1, sinJourney: 2, sinMision: 1, noCorresponden: 1, noLeidos: 1 }));
+  const x = cob([contrato]); // texto
+  eq(x.code, 0, x.err);
+  eq(x.out.split("\n")[0], `BCDD cobertura → ${contrato} · ${path.join(d, "cvdd")}`);
+  yes(/RN-02.*J-01/.test(x.out) && /J-02.*RN-04.*regla/.test(x.out) && /RN-05.*proceso nocturno/.test(x.out) && /J-03.*RN-06/.test(x.out) && x.out.includes("roto.yaml"), `texto incompleto:\n${x.out}`);
+  const falta = path.join(d, "cvdd-vacia-no-existe");
+  const vacio = cob([contrato, "--cvdd", falta]);
+  eq(vacio.code, 2, "una ruta --cvdd explícita que no existe es un error");
+  eq(vacio.out, "");
+  eq(vacio.err, `No existe la carpeta ${falta}.\n`);
+});
+t("cobertura: el ejemplo cambiado o quitado vence el journey, y se indica cuál cambió", () => {
+  const ej = example.match(/^\| RN-02 \|[^|]+\| ([^|]+) \|/m)[1];
+  const jy = (extra) => `cvdd: 1\nid: J-01\ncontrato: { rn: [RN-02] }\nsello:\n  RN-02: { regla: "sha256:0d21927f8dce", ejemplo: "${extra}" }\n`;
+  const pasa = (name, contrato, ejemploSello) => {
+    const d = cobProject(name, { "bcdd/contrato.md": contrato, "cvdd/journeys/a/J-01.yaml": jy(ejemploSello) });
+    return JSON.parse(cob([path.join(d, "bcdd", "contrato.md"), "--json"]).out);
+  };
+  {
+    eq(pasa("cob-ej-ok", example, sello(ej)).vencidos.length, 0);
+    eq(JSON.stringify(pasa("cob-ej-cambia", example.replace("$80.000", "$90.000"), sello(ej)).vencidos), JSON.stringify([{ journey: "J-01", rn: "RN-02", cambio: ["ejemplo"] }]));
+    eq(JSON.stringify(pasa("cob-ej-quitado", example.replace(ej, "—"), sello(ej)).vencidos), JSON.stringify([{ journey: "J-01", rn: "RN-02", cambio: ["ejemplo"] }]));
+    eq(JSON.stringify(pasa("cob-ej-regla", example.replace("supere", "alcance"), sello(ej)).vencidos), JSON.stringify([{ journey: "J-01", rn: "RN-02", cambio: ["regla"] }]));
+  }
+});
+t("cobertura: si CVDD usa su propia fuente de reglas, no contrasta journeys contra este contrato", () => {
+  const msg = "cvdd/ usa su propia fuente de reglas: este contrato no rige sus journeys. La cobertura la da cvdd lint.\n";
+  for (const [name, fuente] of [["cob-propia-linea", 'fuente: { tipo: propia, reglas: cvdd/reglas.md }'], ["cob-propia-bloque", "fuente:\n  tipo: propia\n  reglas: cvdd/reglas.md"]]) {
+    const d = cobProject(name, cobFiles({ "cvdd/cvdd.yaml": `cvdd: 1\n${fuente}\n` }));
+    const contrato = path.join(d, "bcdd", "contrato.md");
+    const r = cob([contrato]);
+    eq(r.code, 0, r.err);
+    eq(r.out, msg, name);
+    eq(cob([contrato, "--json"]).out.trim(), JSON.stringify({ cvdd: path.join(d, "cvdd"), fuente: "propia" }), name);
+  }
+  // Con la fuente BCDD declarada, informa como siempre.
+  const d = cobProject("cob-fuente-bcdd", cobFiles({ "cvdd/cvdd.yaml": "cvdd: 1\nfuente: { tipo: bcdd, contrato: bcdd/contrato.md }\nsin_mision:\n  RN-05: \"nocturno\"\n" }));
+  const j = JSON.parse(cob([path.join(d, "bcdd", "contrato.md"), "--json"]).out);
+  eq(JSON.stringify(j.sinMision), JSON.stringify([{ rn: "RN-05", motivo: "nocturno" }]));
+  eq(j.noLeidos.length, 1, JSON.stringify(j.noLeidos));
+});
+t("cobertura: busca cvdd/ hacia arriba y se detiene en la raíz del repositorio", () => {
+  const d = cobProject("cob-up", { "cvdd/journeys/a/J-01.yaml": cobFiles()["cvdd/journeys/vendedor/J-01.yaml"], "docs/a/b/contrato.md": example });
+  const r = cob([path.join(d, "docs", "a", "b", "contrato.md"), "--json"]);
+  eq(JSON.parse(r.out).cvdd, path.join(d, "cvdd"));
+  const afuera = proj("cob-up-fuera", { "contrato.md": example });
+  fs.mkdirSync(path.join(afuera, "repo", ".git"), { recursive: true });
+  fs.mkdirSync(path.join(afuera, "cvdd"));
+  fs.mkdirSync(path.join(afuera, "repo", "bcdd"));
+  fs.writeFileSync(path.join(afuera, "repo", "bcdd", "contrato.md"), example);
+  eq(cob([path.join(afuera, "repo", "bcdd", "contrato.md")]).out, "No hay carpeta cvdd/: nada para revisar.\n");
+  eq(cob([path.join(afuera, "repo", "bcdd", "contrato.md"), "--cvdd", path.join(afuera, "cvdd")]).code, 0);
+});
+t("cobertura --hashes: un sello por regla (con ejemplo cuando lo hay) y no necesita cvdd/", () => {
+  const d = cobProject("cob-hash", { "bcdd/contrato.md": example });
+  const r = cob([path.join(d, "bcdd", "contrato.md"), "--hashes"]);
+  eq(r.code, 0, r.err);
+  const lines = r.out.trim().split("\n");
+  eq(lines.length, 7);
+  yes(lines.every((l) => /^[A-Z-]*RN-\d+ regla sha256:[0-9a-f]{12}( ejemplo sha256:[0-9a-f]{12})?$/.test(l)), lines.join("\n"));
+  yes(/^RN-02 regla sha256:0d21927f8dce ejemplo sha256:[0-9a-f]{12}$/.test(lines[1]), lines[1]);
+  yes(/^RN-01 regla sha256:[0-9a-f]{12}$/.test(lines[0]), `RN-01 no tiene ejemplo: ${lines[0]}`);
+  const j = JSON.parse(cob([path.join(d, "bcdd", "contrato.md"), "--hashes", "--json"]).out);
+  eq(j.length, 7);
+  eq(JSON.stringify(Object.keys(j[1])), JSON.stringify(["id", "estado", "regla", "ejemplo"]));
+  eq(j[1].regla, "sha256:0d21927f8dce");
+  eq(JSON.stringify(Object.keys(j[0])), JSON.stringify(["id", "estado", "regla"]));
+});
+t("cobertura: es de solo lectura (no crea ni cambia archivos)", () => {
+  const d = cobProject("cob-ro", cobFiles());
+  const snap = () => walk(d).map((f) => (f.endsWith("/") ? f : `${f}:${read(path.join(d, f))}`)).join("\n");
+  const antes = snap();
+  const contrato = path.join(d, "bcdd", "contrato.md");
+  for (const a of [[], ["--json"], ["--hashes"], ["--hashes", "--json"]]) eq(cob([contrato, ...a]).code, 0);
+  eq(snap(), antes);
 });
 
 // ---------- Instalador ----------

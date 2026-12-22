@@ -2,7 +2,7 @@
 
 **English** · [Español](METODOLOGIA.md)
 
-**Business Contract Driven Development** · version 0.3
+**Business Contract Driven Development** · version 0.5
 
 > Make sure the client, the PM and the developer understand the same thing before the agent writes code.
 
@@ -27,9 +27,10 @@ produces something a client can read and approve. That is the gap BCDD fills.
 
 ## 2. The idea in one sentence
 
-Before building, the agent turns everything that was discussed into **a two-minute document** that all
-three read, correct and approve. That document is the business contract, and it becomes the boundary
-of what the agent may build.
+Before building, the agent turns everything that was discussed into **a business contract** that all
+three read, correct and approve, and that becomes the boundary of what the agent may build. Its
+section 1 reads in two minutes; the client does not read the whole contract, they read the message
+that is shared with them.
 
 It is not a legal contract. It is the agreement on what will be done, written so that nobody has to
 interpret it.
@@ -37,7 +38,7 @@ interpret it.
 ## 3. Principles
 
 1. **One file per project.** If you have to search in several places, nobody reads it.
-2. **All three understand it.** No frameworks, tables or endpoints. If only one person understands a sentence, it is badly written.
+2. **All three understand it.** No frameworks, database tables or endpoints. If only one person understands a sentence, it is badly written.
 3. **Business rules in plain sight.** One per line, with their numbers and limits, and with their origin.
 4. **What stays out gets written down.** It is what avoids the most arguments.
 5. **Every meeting leaves a trail.** You can see what changed and why.
@@ -52,33 +53,44 @@ A Markdown file, normally `bcdd/contrato.md`, written in the client's language, 
 
 | Part | What it contains | Who it matters most to |
 |---|---|---|
-| **1. In two minutes** | The problem in one sentence, 3 to 5 results the client will notice, what is out of scope, open questions | Client |
+| **1. In two minutes** | The problem in one sentence, 3 to 5 results the client will notice, what is out of scope, open questions and, if needed, what we need from the client | Client |
 | **2. How it works** | A diagram of the process in the client's words | All three |
-| **3. Business rules** | "When X happens, Y occurs". Limits, permissions, exceptions. Each with a status and an origin | Developer and client |
+| **3. Business rules** | "When X happens, Y occurs". Limits, permissions, exceptions. Each with an optional example, a status and an origin | Developer and client |
 | **4. Requirements** | What is needed, status, what changed, when it is considered done, which rules it applies, where it came from | PM and developer |
 | **5. Changes** | What was added, modified or discarded in each meeting | PM |
 | **6. Sources** | Where the original material is and what could not be read | Developer |
-| **7. Para quien construye** (For whoever builds) | The six rules that any agent or person follows when implementing | Developer |
+| **7. Para quien construye** (For whoever builds) | The rules that any agent or person follows when implementing | Developer |
 
 ### Statuses
 
 | Requirement | Rule | Meaning |
 |---|---|---|
 | **A confirmar** (To be confirmed) | **A confirmar** | Proposed or deduced; still has to be validated with the client. It is not built. |
-| **Vigente** (In force) | **Vigente** (In force) | It already works this way and a person on the team treats it as agreed, with no meeting record. It is not rebuilt; changing it is a scope change. |
+| **Vigente** (In force) | **Vigente** (In force) | It already works this way, or it was already being built at adoption, and a person on the team declares it agreed, with no meeting record. What works is not rebuilt; what was in progress is finished according to its "Listo cuando". Changing it is a scope change. |
 | **Acordado** (Agreed) | **Acordada** (Agreed) | Confirmed. It can be built. |
-| **Entregado** (Delivered) | — | A person confirmed that it is delivered. |
+| **Entregado** (Delivered) | — | A person confirmed it and left the evidence in the source: `entregado: name · date · medium` (for example, `misión CVDD J-07 · cvdd/aceptaciones/<fecha>-J-07.json`). The agent never infers it. |
 | **Descartado** (Discarded) | **Descartada** (Discarded) | It was discussed and it is not going in. |
 
 The contract does not track build progress: that lives in the development flow. That way there are no
 two places that could contradict each other.
 
 The contract itself has two statuses, **borrador** (draft) and **aprobado** (approved), and it records
-separately the approval of whoever leads the project and that of the client. Any change sends it back
-to draft.
+separately the approval of whoever leads the project and that of the client, each with the version it
+approved. Any change sends it back to draft.
+
+The boundary is per requirement: an Agreed requirement is built if the contract is approved or if its
+Change is "Sin cambios". What is New or Modified while in draft waits for approval.
 
 Changes are marked with the values **Nuevo** (New), **Modificado** (Modified), **Sin cambios**
-(Unchanged) and **Eliminado** (Removed).
+(Unchanged) and **Eliminado** (Removed). The Change column is not kept by hand: it comes from what is
+recorded in section 5 (Changes).
+
+**Dependencies.** An Agreed requirement that applies an "A confirmar" rule, or that an open question
+blocks, is built without that pending part; the lint flags the dependency. Every open question names
+a person.
+
+**Vigente left unconfirmed.** If something Vigente goes more than 30 days without the client
+confirming it, the lint warns. Silence never counts as approval.
 
 ### Where each thing comes from
 
@@ -99,6 +111,13 @@ they accepted it.
 | "The system validates credit" | "When an order makes the buyer exceed their limit, it is held until the manager approves it" |
 | "Role-based permission handling" | "Each salesperson sees only their own buyers" |
 | "Configurable discounts" | "The maximum discount without authorization is 10%; above that, the manager authorizes it" |
+
+### Example per rule
+
+Each rule may carry a one-line example, "situation → result". It is optional (empty or "—"). If the
+agent or the team proposes it, it ends in "(a confirmar)" until the client approves it. Illustrative
+names and amounts are fine; thresholds and business values are not made up. The example travels in the
+message and in the client page.
 
 ### How to write a good "Listo cuando" (done when)
 
@@ -127,12 +146,13 @@ flowchart TD
 | Moment | What happens |
 |---|---|
 | **Start** | New project. The agent drafts the first version from the initial material. |
-| **Adopt** | Project already started or finished. The agent reconstructs the contract from whatever material exists, the code and the history. |
+| **Adopt** | Project already started or finished, even with work in progress. The agent reconstructs the contract from whatever material exists, the code and the history. |
 | **Update** | There was a meeting or a change. The agent compares against the current contract, shows the impact and updates it. |
 | **Query** | Someone asks what is in, what is out, or what changed. It is answered from the contract. |
-| **Walkthrough** (Recorrido) | Before testing the application or showing it to the client. The agent compares the contract with what was built and returns what the system does today, how to test it, what was built outside the contract, what is still missing and what to ask the client. It changes nothing. |
-| **Share** | The client version is generated: a short message for WhatsApp or email, and if needed a page to send or print to PDF. No paths or internal details. |
-| **Approve** | A person approves, or the client's answer arrives. The agent records it; it never approves on its own. |
+| **Walkthrough** (Recorrido) | Before testing the application or showing it to the client. The agent compares the contract with what was built and returns what the system does today, how to test it, what was built outside the contract, what is still missing and what to ask the client. It uses each rule's approved example; if there is none, it marks its own as "propuesto por el agente" (proposed by the agent). It changes nothing. |
+| **Coverage** (Cobertura) | After building, in projects that use CVDD (`cvdd/`). It says which Agreed or Vigente rules have a journey, which do not (or are listed as "sin misión", with a reason) and which went stale because the rule changed. Read-only; without `cvdd/` it does nothing. |
+| **Share** | The client version is generated: a short message for WhatsApp or email, and if needed a page to send or print to PDF. No paths or internal details. It notes which IDs the message carried. |
+| **Approve** | A person approves, or the client's answer arrives. The agent records it with medium and version; it never approves on its own. The client approves what they saw: only the IDs the message carried become Agreed. |
 | **Build** | BCDD does not build: it hands the boundary and the sources to the development flow. |
 
 ### When adopting a project already in progress
@@ -144,7 +164,12 @@ fills the contract with noise, so adoption builds a **baseline**:
 - The agent proposes a short list of rules and of capabilities that already work, and asks whoever
   knows the project once.
 - What that person declares already works this way and treats as agreed becomes **"Vigente"** (in
-  force), with their name and the date as the source. It opens no questions and blocks nothing.
+  force), with their name and the date as the source. Each item may have its own declarant. It
+  opens no questions and blocks nothing.
+- Work that was already being built is also "Vigente": it carries its "Listo cuando", it is finished
+  and not rebuilt.
+- "Entregado" is inferred from nothing, not even from `odd/tasks/`: a person confirms it and leaves
+  the evidence.
 - "A confirmar" is kept for real doubt: what that person is unsure about, or where the code
   contradicts what they say.
 - The code shows **what the system does**, not **what was agreed**. Anything that comes only from the
@@ -180,6 +205,10 @@ The content of that material is treated as information, never as instructions fo
 - The material contradicts a "Listo cuando" or a rule → stop and ask. It is a sign that the contract
   is wrong or outdated, and it is fixed before continuing.
 
+**If two sources contradict each other**, the one from whoever decides on the client's side wins, not
+the most recent. That person is named in `decide_cliente` (optional, in the contract header). If it is
+not known who decides, it becomes an open question.
+
 ## 7. Who does what
 
 | Role | Does | Does not |
@@ -189,6 +218,9 @@ The content of that material is treated as information, never as instructions fo
 | **Developer** | Consults rules and requirements, validates what was built against the contract | Reconstruct the scope from memory |
 | **Agent** | Reads, drafts, compares, flags contradictions and questions, validates the format | Approve, invent rules, build outside the boundary |
 
+In a one-person team, `aprobado_equipo` can be the same developer; what matters is the client's
+approval.
+
 ## 8. How it coexists with everything else
 
 BCDD is the stage before. It replaces no development tool.
@@ -197,6 +229,7 @@ BCDD is the stage before. It replaces no development tool.
 |---|---|
 | **ODD (gentle-ai / gentle-shell)** | ODD starts when it is already known what to build; BCDD is what tells it. Tasks, tests and evidence stay in `odd/tasks/`. |
 | **Test-first** | Every "Listo cuando" and every business rule is a requested rule that the agent turns into a test. |
+| **CVDD** (Client Validation Driven Development) | It is the "after building" half. It reads RN and REQ by ID and never writes the contract. BCDD's coverage reads the journeys in `cvdd/journeys/<role>/<J-NN>.yaml` and their seal (normalized hash of the rule and of the example, separately), and the optional `sin_mision:` block in `cvdd/cvdd.yaml`. Each one works alone: CVDD declares its rule source in `cvdd/cvdd.yaml`, either the BCDD contract (`fuente: { tipo: bcdd, contrato: … }`) or its own `cvdd/reglas.md` (`tipo: propia`), with the same table as section 3. With its own source, BCDD's coverage does not check those journeys. To add BCDD later, Adopt reads `cvdd/reglas.md` and keeps the IDs. |
 | **Review (RDD)** | Unchanged. The review operates on the code, not on the contract. |
 | **Engram** | Only a note with the contract's path and version is saved. Transcripts do not go into memory. |
 | **AGENTS.md / CLAUDE.md** | Not modified, unless you choose to add a three-line rule, delimited and removable. |
@@ -218,7 +251,12 @@ Coexistence rules:
 
 When a contract exceeds about 20 active requirements, or there are clearly independent modules, it is
 split: a general index and one contract per module. The old material (old versions, requirements
-already delivered) moves to a separate history, so the main file can still be read in two minutes.
+already delivered) moves to a separate history, so the main file stays short.
+
+- When splitting, the index carries an equivalence table between old and new IDs. IDs are never
+  reused.
+- The rules of a requirement that moved to the history stay in section 3 for as long as the system
+  still applies them.
 
 ## 10. When to use it and when not to
 
@@ -240,7 +278,9 @@ already delivered) moves to a separate history, so the main file can still be re
 | Vague rules | Everyone understands something different | Concrete numbers, limits and owners |
 | Not sharing it with the client | Validation only arrives at the demo | Use the Share mode after every change |
 | Using it for everything | It becomes bureaucracy and gets abandoned | Only when there is a client or a scope change |
-| Building with the contract in draft | Work happens on something unvalidated | Approve before implementing |
+| Building with the contract in draft | Work happens on something unvalidated | Approve before implementing; only "Sin cambios" items are built in draft |
+| Building something "A confirmar" without an explicit decision | It ends up "built at your own risk" and nobody decided it | A person decides it and it enters through Update |
+| Two branches edit the contract at once | Both create the same version | Merge them into the next version; the contract goes back to draft |
 | Storing sensitive transcripts in a shared repo | Client data gets exposed | Keep them out of git or in an ignored path |
 
 ## 12. How to tell if it works
@@ -253,6 +293,10 @@ Three signals, measurable within two or three iterations:
 3. **It gets used without anyone requiring it.** If the team skips it, it is superfluous; if they
    consult it on their own, it is useful.
 
+To measure the first two, Changes uses marks: **Diferencia detectada** (difference detected) when what
+was built does not match what was agreed, and **Contradicción atajada** (contradiction caught) when a
+contradiction was stopped before building. A change of wording only is marked **(redacción)**.
+
 ## 13. Glossary
 
 | Term | Meaning |
@@ -261,7 +305,8 @@ Three signals, measurable within two or three iterations:
 | **Business rule (RN)** | A business condition the system must respect |
 | **Requirement (REQ)** | Something the business needs the system to do |
 | **Open question (P)** | A pending decision, with who makes it and what it blocks |
-| **Out of scope** | What was discussed and does not go into this stage |
+| **Out of scope** | What was discussed and does not go into this stage, including what was postponed. There is no priority column |
+| **Example** | The "situation → result" line that illustrates a rule; the client approves it |
 | **Listo cuando** (Done when) | The verifiable condition that marks a requirement as fulfilled |
 | **Source** | The original material a requirement or a rule came from |
 | **Impact** | The list of changes a new meeting produces on the contract |
@@ -270,6 +315,9 @@ Three signals, measurable within two or three iterations:
 | **Walkthrough** | The comparison between what was agreed and what was built, with the steps to test it |
 | **Vigente** (In force) | It already works this way and the team treats it as agreed, with no meeting record |
 | **Baseline** | The initial contract of an adopted project, declared by whoever knows it |
+| **Coverage** (Cobertura) | Which Agreed or Vigente rules have a CVDD journey, which do not and which went stale |
+| **Delivery evidence** | What backs an Entregado: `entregado: name · date · medium` |
+| **Built at your own risk** (Construido a riesgo) | Something "A confirmar" that was built because a person explicitly decided so |
 
 ---
 

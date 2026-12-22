@@ -1,8 +1,8 @@
 # 📜 BCDD — Business Contract Driven Development
 
-[![Version](https://img.shields.io/github/v/tag/qbitdevz/bcdd?label=version&sort=semver&color=7c3aed)](https://github.com/qbitdevz/bcdd/tags)
-[![macOS](https://github.com/qbitdevz/bcdd/actions/workflows/macos.yml/badge.svg)](https://github.com/qbitdevz/bcdd/actions/workflows/macos.yml)
-[![License: MIT](https://img.shields.io/github/license/qbitdevz/bcdd?color=16a34a)](LICENSE)
+[![Version](https://img.shields.io/github/v/tag/qbitdevz/qbit-BCDD?label=version&sort=semver&color=7c3aed)](https://github.com/qbitdevz/qbit-BCDD/tags)
+[![CI](https://github.com/qbitdevz/qbit-BCDD/actions/workflows/ci.yml/badge.svg)](https://github.com/qbitdevz/qbit-BCDD/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/qbitdevz/qbit-BCDD?color=16a34a)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20WSL%20%7C%20Windows-0284c7)](#install)
 [![Agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Pi%20%7C%20OpenCode-d97706)](#use)
@@ -24,7 +24,7 @@ and keeps **a single file** per project, the business contract:
 - 📋 the requirements and their status;
 - 📝 what changed since the previous meeting.
 
-It reads in two minutes. From then on the agent uses it as the boundary of what it may build.
+Its first section reads in two minutes. From then on the agent uses the contract as the boundary of what it may build.
 The full methodology is in [English](docs/METHODOLOGY.md) and [Spanish](docs/METODOLOGIA.md).
 
 | For | What it solves |
@@ -33,7 +33,7 @@ The full methodology is in [English](docs/METHODOLOGY.md) and [Spanish](docs/MET
 | 🧭 **PM / project lead** | Sees what is in, what is out, what changed in each meeting and what is still to decide |
 | 💻 **Developer** | Gets back the map of business rules that writing the code no longer gives them |
 
-> 🚧 **Status: version 0.3, in testing.** The installer and the tools have automated tests, run on
+> 🚧 **Status: version 0.5, in testing.** The installer and the tools have automated tests, run on
 > Windows, Linux and macOS (macOS in GitHub Actions on every push to `main`). Real-world validation
 > with each agent is still pending. If something breaks, open an issue: that is exactly what we
 > need to know.
@@ -111,13 +111,13 @@ One command, from the root of your project:
 🍎🐧 **macOS / Linux / WSL**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.sh | sh
 ```
 
 🪟 **Windows (PowerShell 5.1 or 7)**
 
 ```powershell
-irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1 | iex
 ```
 
 The `curl` command also works in Git Bash on Windows.
@@ -146,17 +146,17 @@ Any other option or command needs Node.
 Pass options like this:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.sh | sh -s -- --with-rule
+curl -fsSL https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.sh | sh -s -- --with-rule
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1))) --with-rule
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1))) --with-rule
 ```
 
 In PowerShell you can also use the short form with the `BCDD_ARGS` variable:
 
 ```powershell
-$env:BCDD_ARGS = '--with-rule'; irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1 | iex
+$env:BCDD_ARGS = '--with-rule'; irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1 | iex
 ```
 
 | Option | What it does |
@@ -180,13 +180,14 @@ can also clone the repository and run `node install.mjs` directly.
 | You want to… | Do this |
 |---|---|
 | Start a project | Give the agent the transcript or notes and invoke the skill |
-| Add it to a project in progress or already finished | Ask it to "adopt BCDD in this project": it proposes a short baseline and asks you once what already works as agreed ("In force"), instead of turning everything into questions |
+| Add it to a project in progress or already finished | Ask it to "adopt BCDD in this project": it proposes a short baseline and asks you once what already works as agreed, or was already being built ("In force"), instead of turning everything into questions |
 | Test the app or prepare a demo | Ask for a "walkthrough" (recorrido): what the system does today, how to test it, what was built outside the contract, what is missing and what to ask the client |
 | Bring in a new meeting | Give it the transcript: it shows the impact and updates the contract |
 | Take notes while the client talks, or brainstorm with them | Mark what the client said apart from your own ideas, then give it the notes: your ideas stay "To confirm" until the client agrees |
 | Send the summary to the client | Ask it to "share with the client": it drafts the message and, if you want, a [page ready to send or print to PDF](#client-page) |
 | Record an approval | Tell it who approved; it never approves on its own |
 | Know what was left out or what changed | Ask; it answers from the contract |
+| See which rules have a CVDD journey | Ask for "coverage" (cobertura): which agreed or in-force rules have a journey, which have none and which went stale. Read-only; does nothing without a `cvdd/` folder |
 | Build | Approve the contract and ask for the implementation as usual |
 
 Invocation: `/bcdd` (Claude Code, OpenCode), `/skill:bcdd` (Pi, gentle-shell), `$bcdd` (Codex). It
@@ -226,6 +227,21 @@ node $HOME\.bcdd\pkg\install.mjs doctor
 They all accept the relevant [options](#options). They can also run through the install command,
 without having the package: `curl … | sh -s -- doctor`, or in PowerShell
 `$env:BCDD_ARGS = 'doctor'; irm … | iex`.
+
+**Coverage.** Not an installer command: it ships inside the skill, is read-only and does nothing
+without a `cvdd/` folder (CVDD, the "after building" half of BCDD).
+
+```bash
+node <skill>/scripts/cobertura.mjs <contract> [--cvdd <folder>] [--hashes] [--json]
+```
+
+It lists which agreed or in-force rules have a CVDD journey, which have none (or are listed as "sin
+misión", with a reason) and which journeys went stale because the rule changed. `--cvdd` points to
+another folder (if that folder does not exist it exits with code 2; without `--cvdd` and no `cvdd/`
+folder it only says there is nothing to review), `--hashes` prints each rule's seal and `--json` gives
+JSON output. A journey that sealed only the rule text stays valid when the rule later gets an example. If CVDD runs on
+its own rule source (`fuente: { tipo: propia }` in `cvdd/cvdd.yaml`), it says this contract does not
+govern those journeys and reports nothing else.
 
 <a id="doctor"></a>
 
@@ -278,12 +294,13 @@ overwrite it: it warns you and asks for `--force`.
 ```bash
 node ~/.bcdd/pkg/install.mjs lint bcdd/contrato.md
 node .claude/skills/bcdd/scripts/lint.mjs bcdd/contrato.md --json   # from the skill, as JSON
+node .claude/skills/bcdd/scripts/lint.mjs bcdd/contrato.md --hoy 2026-12-22   # reference date (YYYY-MM-DD)
 ```
 
 It catches rules without a source, requirements without "Listo cuando" (done when), broken
 references, duplicate IDs, invalid statuses, technical jargon and missing sections. It warns when the
 contract grows too large: more than 12 rules, more than 20 active requirements or more than 5
-versions in Changes. It exits with code 1 on errors; warnings do not stop it. The agent runs it on its
+versions in Changes. It also prints notes ("i"), for example a requirement that depends on a rule still "A confirmar"; notes are not warnings and do not count in the summary. `--hoy AAAA-MM-DD` sets the date used to warn about "Vigente" items left unconfirmed for more than 30 days (default: today, UTC). It exits with code 1 on errors; warnings do not stop it. The agent runs it on its
 own at the end of each pass.
 
 <a id="client-page"></a>
@@ -334,7 +351,7 @@ touched. To also delete the downloaded package, remove `~/.bcdd`.
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `BCDD_REPO` | Source repository (`user/repo`), for a fork. The doctor uses it too | `qbitdevz/bcdd` |
+| `BCDD_REPO` | Source repository (`user/repo`), for a fork. The doctor uses it too | `qbitdevz/qbit-BCDD` |
 | `BCDD_REF` | Branch or tag to download | `main` |
 | `BCDD_HOME` | Folder where the package is kept | `~/.bcdd` |
 | `BCDD_ARGS` | PowerShell only: options or command for `irm … \| iex` | — |
@@ -367,7 +384,7 @@ any of those tools.
 skills/bcdd/SKILL.md              rules and decision table for the agent
 skills/bcdd/references/           usage modes and writing guide
 skills/bcdd/assets/               template, full example and client message format
-skills/bcdd/scripts/              lint, exportar (client page) and doctor
+skills/bcdd/scripts/              lint, cobertura, exportar (client page) and doctor
 snippets/agents-rule.md           the optional rule for AGENTS.md
 docs/METHODOLOGY.md               the methodology explained (English)
 docs/METODOLOGIA.md               the methodology explained (Spanish)

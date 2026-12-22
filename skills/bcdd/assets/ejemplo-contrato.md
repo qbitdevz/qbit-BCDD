@@ -28,8 +28,11 @@ aprobado_cliente:
 - Aplicación para compradores — descartada; el pedido lo carga siempre el vendedor.
 
 **Preguntas abiertas:**
-- **P-01:** ¿Quién aprueba los pedidos cuando el encargado está de vacaciones? — responde: Distribuidora Norte — frena: REQ-03
-- **P-02:** ¿Cuánto tiempo puede quedar un pedido esperando aprobación? — responde: Distribuidora Norte — frena: RN-07
+- **P-01:** ¿Quién aprueba los pedidos cuando el encargado está de vacaciones? — responde: Carlos Ruiz (gerente) — frena: REQ-03
+- **P-02:** ¿Cuánto tiempo puede quedar un pedido esperando aprobación? — responde: Carlos Ruiz (gerente) — frena: RN-07
+
+**Lo que necesitamos del cliente:**
+- La exportación de stock del depósito — para: REQ-02
 
 ## 2. Cómo funciona
 
@@ -48,15 +51,15 @@ flowchart TD
 
 ## 3. Reglas del negocio
 
-| ID | Regla | Estado | Fuente |
-|---|---|---|---|
-| RN-01 | Cada comprador tiene un límite de crédito que fija administración. | Acordada | docs/reuniones/2026-03-03-inicio.md · min 12 · «cada cliente tiene su tope» |
-| RN-02 | Cuando un pedido hace que el comprador supere su límite, queda frenado hasta que el encargado lo aprueba o lo rechaza. | Acordada | docs/reuniones/2026-03-17-seguimiento.md · min 8 · «que no salga sin mi OK» |
-| RN-03 | Si el encargado rechaza un pedido, tiene que indicar el motivo y el vendedor lo recibe. | Acordada | docs/reuniones/2026-03-17-seguimiento.md · min 10 |
-| RN-04 | No se puede pedir más cantidad que el stock disponible; no hay pedidos a futuro. | Acordada | docs/reuniones/2026-03-03-inicio.md · min 20 |
-| RN-05 | Solo los vendedores cargan pedidos, y cada uno ve únicamente a sus propios compradores. | Acordada | docs/reuniones/2026-03-03-inicio.md · min 25 |
-| RN-06 | Un pedido ya despachado no se modifica; se corrige con un pedido nuevo. | A confirmar | equipo |
-| RN-07 | Plazo máximo para que el encargado responda una aprobación: a definir. | A confirmar | docs/reuniones/2026-03-17-seguimiento.md · min 14 |
+| ID | Regla | Ejemplo | Estado | Fuente |
+|---|---|---|---|---|
+| RN-01 | Cada comprador tiene un límite de crédito que fija administración. | — | Acordada | docs/reuniones/2026-03-03-inicio.md · min 12 · «cada cliente tiene su tope» |
+| RN-02 | Cuando un pedido hace que el comprador supere su límite, queda frenado hasta que el encargado lo aprueba o lo rechaza. | Almacén Sur tiene $50.000 de crédito disponible y pide $80.000 → el pedido espera la aprobación del encargado. | Acordada | docs/reuniones/2026-03-17-seguimiento.md · min 8 · «que no salga sin mi OK» |
+| RN-03 | Si el encargado rechaza un pedido, tiene que indicar el motivo y el vendedor lo recibe. | El encargado rechaza un pedido de Almacén Sur → el vendedor ve «supera el crédito del mes» (a confirmar) | Acordada | docs/reuniones/2026-03-17-seguimiento.md · min 10 |
+| RN-04 | No se puede pedir más cantidad que el stock disponible; no hay pedidos a futuro. | Quedan 10 cajas de yerba y el vendedor pide 12 → no puede enviar el pedido hasta bajar a 10. | Acordada | docs/reuniones/2026-03-03-inicio.md · min 20 |
+| RN-05 | Solo los vendedores cargan pedidos, y cada uno ve únicamente a sus propios compradores. | — | Acordada | docs/reuniones/2026-03-03-inicio.md · min 25 |
+| RN-06 | Un pedido ya despachado no se modifica; se corrige con un pedido nuevo. | — | A confirmar | equipo |
+| RN-07 | Plazo máximo para que el encargado responda una aprobación: a definir. | — | A confirmar | docs/reuniones/2026-03-17-seguimiento.md · min 14 |
 
 ## 4. Requisitos
 
@@ -92,5 +95,7 @@ flowchart TD
 - Antes de construir un requisito, leé la fuente original que indica su columna Fuente: acá está el resumen, allá el detalle.
 - Cada "Listo cuando" y cada regla (RN) asociada al requisito se convierte en una verificación o prueba.
 - Si la fuente original contradice una regla o un "Listo cuando", frená y preguntá antes de seguir.
-- Si el estado del contrato es `borrador`, pedí confirmación antes de construir.
+- Un requisito Acordado se construye si el contrato está `aprobado` o si su Cambio es "Sin cambios". Lo Nuevo o Modificado en `borrador` espera la aprobación.
+- Si un requisito aplica una regla "A confirmar", o una pregunta abierta lo frena, construilo sin esa parte.
+- Lo "A confirmar" se construye solo si una persona lo decide de forma explícita; entra por BCDD como "construido a riesgo".
 - No edites este archivo al construir. Los cambios de alcance entran por BCDD.
