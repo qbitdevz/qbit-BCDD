@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.5.1 — 2026-12-22
+
+- **Cobertura** comprueba que el contrato que recibe sea el que declara `cvdd/cvdd.yaml` en
+  `fuente: { tipo: bcdd, contrato: … }` (la ruta es relativa a la carpeta que contiene `cvdd/`). Si es
+  otro, sale con código 2 y no informa, en lugar de contrastar los journeys con un contrato que no los
+  rige. Sin `fuente.contrato` se comporta como antes.
+
 ## 0.5.0 — 2026-12-22
 
 Cada regla puede llevar un ejemplo que el cliente aprueba, las aprobaciones y las entregas dejan

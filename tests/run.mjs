@@ -326,6 +326,28 @@ t("cobertura: si CVDD usa su propia fuente de reglas, no contrasta journeys cont
   eq(JSON.stringify(j.sinMision), JSON.stringify([{ rn: "RN-05", motivo: "nocturno" }]));
   eq(j.noLeidos.length, 1, JSON.stringify(j.noLeidos));
 });
+t("cobertura: si cvdd.yaml declara otro contrato en fuente.contrato, es un error (código 2) y no informa", () => {
+  for (const [name, fuente] of [["cob-otro-linea", "fuente: { tipo: bcdd, contrato: bcdd/otro.md }"], ["cob-otro-bloque", "fuente:\n  tipo: bcdd\n  contrato: \"docs/contrato.md\"   # el de verdad"]]) {
+    const d = cobProject(name, cobFiles({ "cvdd/cvdd.yaml": `cvdd: 1\n${fuente}\n` }));
+    const contrato = path.join(d, "bcdd", "contrato.md");
+    const declarado = name === "cob-otro-linea" ? "bcdd/otro.md" : "docs/contrato.md";
+    const msg = `${path.join(d, "cvdd", "cvdd.yaml")} rige otro contrato (fuente.contrato: ${declarado}), no ${contrato}. Pasale ese contrato o corregí fuente.contrato.\n`;
+    for (const args of [[contrato], [contrato, "--json"], [contrato, "--cvdd", path.join(d, "cvdd")]]) {
+      const r = cob(args);
+      eq(r.code, 2, `${name} ${args.join(" ")}`);
+      eq(r.out, "", name);
+      eq(r.err, msg, name);
+    }
+    eq(cob([contrato, "--hashes"]).code, 0, "--hashes no necesita cvdd/");
+  }
+  // El mismo contrato escrito de otra forma (en bloque, con ./ o con ..) informa como siempre.
+  for (const [name, fuente, arg] of [["cob-mismo-bloque", "fuente:\n  tipo: bcdd\n  contrato: ./bcdd/contrato.md", null], ["cob-mismo-puntos", "fuente: { tipo: bcdd, contrato: 'bcdd/contrato.md' }", "bcdd/../bcdd/contrato.md"]]) {
+    const d = cobProject(name, cobFiles({ "cvdd/cvdd.yaml": `cvdd: 1\n${fuente}\n` }));
+    const r = cob([arg ? `${d}/${arg}` : path.join(d, "bcdd", "contrato.md"), "--json"]);
+    eq(r.code, 0, r.err);
+    eq(JSON.parse(r.out).resumen.conJourney, 1, name);
+  }
+});
 t("cobertura: busca cvdd/ hacia arriba y se detiene en la raíz del repositorio", () => {
   const d = cobProject("cob-up", { "cvdd/journeys/a/J-01.yaml": cobFiles()["cvdd/journeys/vendedor/J-01.yaml"], "docs/a/b/contrato.md": example });
   const r = cob([path.join(d, "docs", "a", "b", "contrato.md"), "--json"]);

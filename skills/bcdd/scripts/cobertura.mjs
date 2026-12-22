@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // BCDD cobertura: qué reglas acordadas tienen misión CVDD, desde el punto de vista del contrato. Solo lectura. Sin dependencias. Node 18+.
 //   node cobertura.mjs <contrato.md> [--cvdd <carpeta>] [--hashes] [--json]
-// Es un informe, no una puerta: sale con 0 (la puerta es el lint de CVDD); con 2 solo por un error de uso o
-// una carpeta --cvdd que no existe. Sin carpeta cvdd/ no hace nada.
+// Es un informe, no una puerta: sale con 0 (la puerta es el lint de CVDD); con 2 solo por un error de uso,
+// una carpeta --cvdd que no existe o un cvdd.yaml cuya fuente.contrato es otro contrato. Sin carpeta cvdd/ no hace nada.
 // --hashes imprime el sello de cada regla (y de su ejemplo) y no necesita cvdd/.
 import fs from "node:fs";
 import path from "node:path";
@@ -122,6 +122,21 @@ export function fuentePropia(cvddDir) {
   const propia = (t) => /(^|[\s{,])tipo:\s*["']?propia["']?\s*($|[,}])/.test(t);
   return !!b && (propia(b.rest) || b.body.some((l) => propia(l.replace(/\s+#.*$/, ""))));
 }
+// Contrato que declara `fuente: { tipo: bcdd, contrato: … }` (en línea o en bloque), tal como está escrito; null si no lo declara.
+export function fuenteContrato(cvddDir) {
+  const cfg = path.join(cvddDir, "cvdd.yaml");
+  if (!fs.existsSync(cfg)) return null;
+  const b = block(lines(fs.readFileSync(cfg, "utf8")), "fuente");
+  if (!b) return null;
+  const inline = b.rest.match(/(?:^|[\s{,])contrato:\s*("[^"]*"|'[^']*'|[^\s,}]+)/);
+  if (inline) return unq(inline[1]) || null;
+  const line = b.body.map((l) => l.match(/^\s+contrato:\s*(.+)$/)).find(Boolean);
+  return line ? unq(line[1]) || null : null;
+}
+const samePath = (a, b) => {
+  const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
+  return real(a) === real(b);
+};
 
 function yamlFiles(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -221,6 +236,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   if (fuentePropia(dir)) {
     console.log(json ? JSON.stringify({ cvdd: dir, fuente: "propia" }) : "cvdd/ usa su propia fuente de reglas: este contrato no rige sus journeys. La cobertura la da cvdd lint.");
     process.exit(0);
+  }
+  // La ruta de fuente.contrato es relativa a la raíz del proyecto, la carpeta que contiene cvdd/.
+  const declarado = fuenteContrato(dir);
+  if (declarado && !samePath(path.resolve(path.dirname(path.resolve(dir)), declarado), file)) {
+    console.error(`${path.join(dir, "cvdd.yaml")} rige otro contrato (fuente.contrato: ${declarado}), no ${file}. Pasale ese contrato o corregí fuente.contrato.`);
+    process.exit(2);
   }
   const rep = cobertura(text, dir);
   if (json) console.log(JSON.stringify({ contrato: file, cvdd: dir, ...rep }, null, 2));
