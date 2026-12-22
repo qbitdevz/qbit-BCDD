@@ -1,5 +1,49 @@
 # Cambios
 
+## 0.5.0 — 2026-12-22
+
+Cada regla puede llevar un ejemplo que el cliente aprueba, las aprobaciones y las entregas dejan
+evidencia, adoptar un proyecto en curso es más fiel a la realidad y hay un comando para ver qué reglas
+cubre CVDD (Client Validation Driven Development), la mitad "después de construir" de BCDD.
+
+- Columna **Ejemplo** en las reglas ("situación → resultado"), opcional. Si lo propone el agente o el
+  equipo termina en "(a confirmar)". El lint lee las columnas por nombre de encabezado, así que los
+  contratos viejos de 4 columnas siguen siendo válidos. El mensaje y la página para el cliente muestran
+  el ejemplo; el Recorrido usa el aprobado o marca el suyo como "propuesto por el agente".
+- **Evidencia de entrega** por requisito: al pasar a Entregado, la fuente suma
+  `entregado: nombre · fecha · medio`. El agente nunca infiere Entregado (se quitó la excepción de
+  `odd/tasks/` al adoptar). El lint advierte si falta.
+- Comando nuevo **Cobertura**: `node <skill>/scripts/cobertura.mjs <contrato> [--cvdd <carpeta>] [--hashes] [--json]`.
+  Solo lectura, sin dependencias. Sin `cvdd/` no hace nada. Con `cvdd/` informa qué reglas Acordadas o
+  Vigentes tienen journey, cuáles no (o figuran como "sin misión") y cuáles quedaron vencidos.
+- `aprobado_equipo` y `aprobado_cliente` registran la **versión aprobada**. Un requisito Acordado se
+  construye si el contrato está aprobado o si su Cambio es "Sin cambios"; lo Nuevo o Modificado en
+  borrador espera la aprobación.
+- **Aprobar** pasa a Acordado solo los ID que llevó el mensaje que vio el cliente, y lo registra en
+  Cambios con medio y versión.
+- **Dependencias:** un requisito Acordado que aplica una regla "A confirmar", o que una pregunta abierta
+  frena, se construye sin esa parte. El lint lo avisa como nota ("i").
+- El lint imprime **notas** ("i") que no cuentan como advertencias ni cambian el código de salida, y
+  tiene dos opciones: `--hoy AAAA-MM-DD` y `--json`.
+- **Vigente** sin confirmar del cliente por más de 30 días: advertencia del lint. El silencio nunca
+  cuenta como aprobación.
+- Adoptar: "Vigente" también cubre el trabajo en curso (lleva "Listo cuando" y se termina, no se
+  reconstruye) y cada ítem puede tener su propio declarante.
+- **Construir a riesgo:** lo "A confirmar" se construye solo si una persona lo decide de forma
+  explícita; entra por Actualizar como "construido a riesgo".
+- Frontmatter opcional `decide_cliente`: entre fuentes contradictorias vale quien decide del lado del
+  cliente, no la más reciente. Cada pregunta abierta nombra a una persona.
+- Sección 1: lista opcional "Lo que necesitamos del cliente".
+- Proyectos grandes: tabla de equivalencias de ID al dividir (los ID no se reutilizan) y las reglas de
+  un requisito pasado al historial se quedan en la sección 3 mientras el sistema las aplique.
+- Cambios: marca "(redacción)" para cambios solo de forma y marcas "Diferencia detectada" y
+  "Contradicción atajada" para medir. Si dos ramas crean la misma versión, se unen en la siguiente y el
+  contrato vuelve a borrador.
+- Sin columna de prioridad: lo postergado va en "Fuera de alcance".
+- Documentos: versión 0.5, "tablas" aclarado como tablas de base de datos, alcance real de "dos
+  minutos" (la sección 1; el cliente lee el mensaje, no el contrato), columna Cambio derivada de
+  Cambios y equipos de una sola persona.
+
 ## 0.4.0 — 2026-11-20
 
 Adoptar BCDD en un proyecto terminado o avanzado ya no llena el contrato de dudas, y hay un modo
