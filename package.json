@@ -10,5 +10,5 @@
   "engines": { "node": ">=18" },
   "scripts": { "test": "node tests/run.mjs" },
   "pi": { "skills": ["./skills"] },
-  "bcdd": { "repo": "qbitdevz/bcdd", "branch": "main" }
+  "bcdd": { "repo": "qbitdevz/qbit-BCDD", "branch": "main" }
 }

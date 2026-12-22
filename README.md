@@ -1,8 +1,8 @@
 # 📜 BCDD — Business Contract Driven Development
 
-[![Version](https://img.shields.io/github/v/tag/qbitdevz/bcdd?label=version&sort=semver&color=7c3aed)](https://github.com/qbitdevz/bcdd/tags)
-[![macOS](https://github.com/qbitdevz/bcdd/actions/workflows/macos.yml/badge.svg)](https://github.com/qbitdevz/bcdd/actions/workflows/macos.yml)
-[![License: MIT](https://img.shields.io/github/license/qbitdevz/bcdd?color=16a34a)](LICENSE)
+[![Version](https://img.shields.io/github/v/tag/qbitdevz/qbit-BCDD?label=version&sort=semver&color=7c3aed)](https://github.com/qbitdevz/qbit-BCDD/tags)
+[![macOS](https://github.com/qbitdevz/qbit-BCDD/actions/workflows/macos.yml/badge.svg)](https://github.com/qbitdevz/qbit-BCDD/actions/workflows/macos.yml)
+[![License: MIT](https://img.shields.io/github/license/qbitdevz/qbit-BCDD?color=16a34a)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20WSL%20%7C%20Windows-0284c7)](#install)
 [![Agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Pi%20%7C%20OpenCode-d97706)](#use)
@@ -111,13 +111,13 @@ One command, from the root of your project:
 🍎🐧 **macOS / Linux / WSL**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.sh | sh
 ```
 
 🪟 **Windows (PowerShell 5.1 or 7)**
 
 ```powershell
-irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1 | iex
 ```
 
 The `curl` command also works in Git Bash on Windows.
@@ -146,17 +146,17 @@ Any other option or command needs Node.
 Pass options like this:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.sh | sh -s -- --with-rule
+curl -fsSL https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.sh | sh -s -- --with-rule
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1))) --with-rule
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1))) --with-rule
 ```
 
 In PowerShell you can also use the short form with the `BCDD_ARGS` variable:
 
 ```powershell
-$env:BCDD_ARGS = '--with-rule'; irm https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.ps1 | iex
+$env:BCDD_ARGS = '--with-rule'; irm https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.ps1 | iex
 ```
 
 | Option | What it does |
@@ -347,7 +347,7 @@ touched. To also delete the downloaded package, remove `~/.bcdd`.
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `BCDD_REPO` | Source repository (`user/repo`), for a fork. The doctor uses it too | `qbitdevz/bcdd` |
+| `BCDD_REPO` | Source repository (`user/repo`), for a fork. The doctor uses it too | `qbitdevz/qbit-BCDD` |
 | `BCDD_REF` | Branch or tag to download | `main` |
 | `BCDD_HOME` | Folder where the package is kept | `~/.bcdd` |
 | `BCDD_ARGS` | PowerShell only: options or command for `irm … \| iex` | — |

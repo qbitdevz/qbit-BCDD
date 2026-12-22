@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # BCDD — instalación en un comando (macOS / Linux / WSL / Git Bash).
 #
-#   curl -fsSL https://raw.githubusercontent.com/qbitdevz/bcdd/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/qbitdevz/qbit-BCDD/main/scripts/install.sh | sh
 #
 # Con opciones o con otro comando:
 #   curl -fsSL .../install.sh | sh -s -- --with-rule
@@ -11,7 +11,7 @@
 # Variables: BCDD_REPO=usuario/repo · BCDD_REF=rama-o-tag · BCDD_HOME=carpeta (por defecto ~/.bcdd)
 set -eu
 
-REPO="${BCDD_REPO:-qbitdevz/bcdd}"
+REPO="${BCDD_REPO:-qbitdevz/qbit-BCDD}"
 REF="${BCDD_REF:-main}"
 BCDD_DIR="${BCDD_HOME:-$HOME/.bcdd}"
 URL="${BCDD_TARBALL_URL:-https://github.com/$REPO/archive/$REF.tar.gz}"
