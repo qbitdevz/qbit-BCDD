@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // BCDD cobertura: qué reglas acordadas tienen misión CVDD, desde el punto de vista del contrato. Solo lectura. Sin dependencias. Node 18+.
 //   node cobertura.mjs <contrato.md> [--cvdd <carpeta>] [--hashes] [--json]
-// Es un informe, no una puerta: sale con 0 (la puerta es el lint de CVDD). Sin carpeta cvdd/ no hace nada.
+// Es un informe, no una puerta: sale con 0 (la puerta es el lint de CVDD); con 2 solo por un error de uso o
+// una carpeta --cvdd que no existe. Sin carpeta cvdd/ no hace nada.
 // --hashes imprime el sello de cada regla (y de su ejemplo) y no necesita cvdd/.
 import fs from "node:fs";
 import path from "node:path";

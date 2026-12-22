@@ -173,7 +173,7 @@ t('lint advierte un ejemplo sin la forma "situación → resultado", y acepta "�
 const reqRow = (s, id, est, fuente) => s.replace(new RegExp(`^(\\| ${id} \\|[^|]+\\|)[^|]+(\\|[^|]+\\|[^|]+\\|[^|]+\\|)[^|]+\\|$`, "m"), `$1 ${est} $2 ${fuente} |`);
 t('lint advierte un requisito "Entregado" sin evidencia, y no cuando la trae', () => {
   const bare = reqRow(example, "REQ-02", "Entregado", "docs/reuniones/2026-03-03-inicio.md · min 20");
-  const ok = reqRow(example, "REQ-02", "Entregado", "docs/reuniones/2026-03-03-inicio.md · min 20 · entregado: Ana Pérez · 2026-04-02 · misión IVU J-07 (ivu/aceptaciones/2026-04-02-J-07.json)");
+  const ok = reqRow(example, "REQ-02", "Entregado", "docs/reuniones/2026-03-03-inicio.md · min 20 · entregado: Ana Pérez · 2026-04-02 · misión CVDD J-07 · cvdd/aceptaciones/2026-04-02-J-07.json");
   yes(bare !== example && ok !== example, "la mutación de prueba no cambió nada");
   const W = /REQ-02: "Entregado" sin evidencia/;
   yes(lintContract(bare).warnings.some((w) => W.test(w)), "no advirtió");
