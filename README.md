@@ -236,7 +236,11 @@ node <skill>/scripts/cobertura.mjs <contract> [--cvdd <folder>] [--hashes] [--js
 ```
 
 It lists which agreed or in-force rules have a CVDD journey, which have none (or are listed as "sin
-misión", with a reason) and which journeys went stale because the rule changed. `--cvdd` points to
+misión", with a reason) and which journeys went stale because the rule changed. On a split contract, pass
+the index: it reads the rules of the linked modules (relative `.md` links whose file has `bcdd: 1`; others,
+such as `historial.md`, are ignored; unreadable ones are reported) and prints which modules it read. A journey
+that still cites an old ID listed in the index's `## ID equivalences` table (`| Previous ID | New ID |`) counts
+for the new rule and is listed under "Citan un ID anterior" so the journey gets updated. `--cvdd` points to
 another folder (if that folder does not exist it exits with code 2; without `--cvdd` and no `cvdd/`
 folder it only says there is nothing to review), `--hashes` prints each rule's seal and `--json` gives
 JSON output. A journey that sealed only the rule text stays valid when the rule later gets an example. If CVDD runs on

@@ -87,6 +87,33 @@ export const readRules = (section) => readTable(section, "rules"); // {id, texto
 export const readReqs = (section) => readTable(section, "reqs"); // {id, texto, est, cambio, listo, reglas, fuente}
 
 const stripCode = (s) => (s ?? "").replace(/```[\s\S]*?```/g, "").replace(/<!--[\s\S]*?-->/g, "");
+
+// Contrato índice de un proyecto dividido: sin secciones 3 y 4 y con enlaces a .md.
+export const isIndex = (text) => { const sec = splitSections(text); return !sec["3"] && !sec["4"] && /\]\([^)]+\.md\)/.test(text); };
+
+// Tabla de equivalencias de ID (proyectos divididos): primera tabla bajo `## Equivalencias de ID` / `## ID equivalences`.
+// Devuelve null si el contrato no tiene la sección; si la tiene, { head, rows } con las celdas sin comillas invertidas.
+const EQ_TITLES = ["equivalencias de id", "id equivalences"];
+export function readEquivalences(text) {
+  const ls = stripCode(text.replace(/^﻿?---\r?\n[\s\S]*?\r?\n---/, "")).split(/\r?\n/);
+  const level = (l) => l.match(/^(#{1,6})\s+\S/)?.[1].length ?? 0;
+  const at = ls.findIndex((l) => level(l) && EQ_TITLES.includes(norm(l.replace(/^#+\s+/, "").replace(/^\d+\.\s*/, ""))));
+  if (at < 0) return null;
+  let end = ls.length;
+  for (let i = at + 1; i < ls.length; i++) if (level(ls[i]) && level(ls[i]) <= level(ls[at])) { end = i; break; }
+  const body = ls.slice(at + 1, end);
+  const first = body.findIndex((l) => /^\s*\|/.test(l));
+  let last = first;
+  while (first >= 0 && last < body.length && /^\s*\|/.test(body[last])) last++;
+  const table = first < 0 ? [] : body.slice(first, last);
+  const { head, rows } = parseTableHead(table.join("\n"));
+  const names = head.map((h) => norm(h).replace(/\s+/g, " "));
+  const col = (al) => names.findIndex((n) => al.includes(n));
+  const from = col(["id anterior", "previous id"]), to = col(["id nuevo", "new id"]);
+  const clean = (c) => (c ?? "").replace(/`/g, "").trim();
+  return { ok: from >= 0 && to >= 0 && from !== to, rows: from >= 0 && to >= 0 ? rows.map((r) => ({ from: clean(r[from]), to: clean(r[to]) })) : [] };
+}
+export const ID_RULE = /^([A-Z]{2,5}-)?RN-\d+$/, ID_REQ = /^([A-Z]{2,5}-)?REQ-\d+$/;
 const empty = (c) => !c || /^[—–-]+$/.test(c.trim());
 const DELIVERED = ["entregado", "delivered"];
 const BUILDABLE = ["acordado", "agreed", "vigente", "in force"]; // lo que se construye aunque dependa de algo pendiente
@@ -129,7 +156,7 @@ export function lintContract(text, { hoy } = {}) {
   }
 
   const sec = splitSections(text);
-  const index = !sec["3"] && !sec["4"] && /\]\([^)]+\.md\)/.test(text); // contrato índice de módulos
+  const index = isIndex(text); // contrato índice de módulos
   for (const n of index ? ["1"] : ["1", "2", "3", "4", "5", "6", "7"]) if (!sec[n]) E(`Falta la sección ${n} (encabezado "## ${n}. …").`);
 
   if (sec["1"]) {
@@ -218,6 +245,22 @@ export function lintContract(text, { hoy } = {}) {
   const placeholders = stripCode(text).match(/\[[A-ZÁÉÍÓÚ¿][^\]\n]{2,70}\](?!\()/g) ?? [];
   if (placeholders.length) W(`Quedan ${placeholders.length} textos de plantilla sin completar (por ejemplo ${placeholders[0]}).`);
   if (/[a-z]{3,}[?]{2,}|Ã[¡©­³º±]/.test(text)) W("Hay caracteres rotos: revisá la codificación (tiene que ser UTF-8).");
+
+  const eqs = readEquivalences(text);
+  if (eqs) {
+    const PFX = "Equivalencias de ID: ";
+    if (!eqs.ok) E(`${PFX}la tabla tiene que tener las columnas "ID anterior" e "ID nuevo".`);
+    const seen = new Set(), dup = new Set();
+    for (const { from, to } of eqs.rows) {
+      const bad = [from, to].filter((c) => !ID_RULE.test(c) && !ID_REQ.test(c));
+      for (const c of bad) E(`${PFX}"${c}" no es un ID de regla o de requisito.`);
+      if (bad.length) continue;
+      if (ID_RULE.test(from) !== ID_RULE.test(to)) E(`${PFX}${from} → ${to} pasa de regla a requisito o al revés.`);
+      else if (from === to) E(`${PFX}${from} → ${to} no cambia el ID.`);
+      if (seen.has(from) && !dup.has(from)) { dup.add(from); E(`${PFX}${from} aparece más de una vez.`); }
+      seen.add(from);
+    }
+  }
 
   return {
     errors,

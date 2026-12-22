@@ -253,8 +253,9 @@ When a contract exceeds about 20 active requirements, or there are clearly indep
 split: a general index and one contract per module. The old material (old versions, requirements
 already delivered) moves to a separate history, so the main file stays short.
 
-- When splitting, the index carries an equivalence table between old and new IDs. IDs are never
-  reused.
+- When splitting, the index carries an equivalence table between old and new IDs in a fixed format:
+  heading `## ID equivalences` and columns `| Previous ID | New ID |`, one row per ID that changed.
+  IDs are never reused.
 - The rules of a requirement that moved to the history stay in section 3 for as long as the system
   still applies them.
 

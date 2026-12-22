@@ -95,8 +95,25 @@ Si el contrato supera unos 20 requisitos activos o hay módulos claramente indep
   estado y enlace.
 - `bcdd/<módulo>.md` es un contrato completo por módulo, con su propio frontmatter `bcdd: 1`.
 - Los ID llevan prefijo del módulo: `VEN-REQ-01`, `VEN-RN-01`.
-- Al dividir un contrato existente, el índice lleva una tabla de equivalencias (ID anterior → ID
-  nuevo). Los ID anteriores no se reutilizan.
+- Al dividir un contrato existente, el índice lleva una tabla de equivalencias con formato fijo (ver
+  abajo). Los ID anteriores no se reutilizan.
+
+**Tabla de equivalencias.** Va en el índice, bajo el encabezado `## Equivalencias de ID` (en inglés
+`## ID equivalences`), con las columnas `| ID anterior | ID nuevo |` (en inglés `| Previous ID | New ID |`):
+
+```markdown
+## Equivalencias de ID
+
+| ID anterior | ID nuevo |
+|---|---|
+| RN-02 | VEN-RN-02 |
+| REQ-01 | VEN-REQ-01 |
+```
+
+Una fila por cada ID que cambió, reglas y requisitos. Cada celda es un ID válido (`RN-NN` o `REQ-NN`,
+con o sin prefijo de módulo); una regla pasa a una regla y un requisito a un requisito; el ID anterior
+no se repite y es distinto del nuevo. El lint lo comprueba, y la cobertura lo usa para seguir los
+journeys que todavía citan un ID anterior.
 
 Proponé la división antes de hacerla.
 

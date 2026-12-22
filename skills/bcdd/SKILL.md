@@ -4,7 +4,7 @@ description: "Trigger: transcripción, acta, notas o chat de una reunión con el
 license: MIT
 metadata:
   author: bcdd-contributors
-  version: "0.5.1"
+  version: "0.6.0"
 ---
 
 # BCDD — Contrato de negocio

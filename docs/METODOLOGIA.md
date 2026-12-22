@@ -248,8 +248,9 @@ Cuando un contrato supera unos 20 requisitos activos, o hay módulos claramente 
 divide: un índice general y un contrato por módulo. Lo viejo (versiones antiguas, requisitos ya
 entregados) pasa a un historial aparte, para que el archivo principal siga siendo corto.
 
-- Al dividir, el índice lleva una tabla de equivalencias entre los ID viejos y los nuevos. Los ID no
-  se reutilizan.
+- Al dividir, el índice lleva una tabla de equivalencias entre los ID viejos y los nuevos, con formato
+  fijo: encabezado `## Equivalencias de ID` y columnas `| ID anterior | ID nuevo |`, una fila por ID que
+  cambió. Los ID no se reutilizan.
 - Las reglas de un requisito que pasó al historial se quedan en la sección 3 mientras el sistema las
   siga aplicando.
 
