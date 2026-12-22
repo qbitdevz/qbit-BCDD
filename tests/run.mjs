@@ -206,6 +206,19 @@ t('lint advierte lo "Vigente" sin confirmar después de 30 días, y sin fecha', 
   yes(lintContract(nodate, { hoy: "2026-04-02" }).warnings.some((w) => /RN-06: "Vigente" sin fecha/.test(w)), "no advirtió la falta de fecha");
 });
 
+t("lint CLI: --hoy funciona antes o después del contrato, y rechaza una fecha inválida", () => {
+  const LINT = path.join(SKILL, "scripts", "lint.mjs"), ej = path.join(SKILL, "assets", "ejemplo-contrato.md");
+  const cli = (args) => spawnSync(process.execPath, [LINT, ...args], { encoding: "utf8" });
+  for (const args of [["--hoy", "2026-05-01", ej], [ej, "--hoy", "2026-05-01"]]) { const r = cli(args); eq(r.status, 0, `${args.join(" ")}: ${r.stderr}`); yes(r.stdout.includes("BCDD lint →"), r.stdout); }
+  const bad = cli([ej, "--hoy", "2026-13-99"]);
+  eq(bad.status, 2, "fecha inválida");
+  yes(/--hoy tiene que tener formato AAAA-MM-DD/.test(bad.stderr), bad.stderr);
+});
+t("lint: la plantilla recién copiada no da advertencias de aprobación", () => {
+  const w = lintContract(read(path.join(SKILL, "assets", "plantilla-contrato.md"))).warnings.filter((x) => /aprob/i.test(x));
+  eq(w.join(" | "), "", "advertencias de aprobación en la plantilla:");
+});
+
 // ---------- Exportar ----------
 t("exportar: genera la versión para el cliente sin rutas internas", () => {
   const out = path.join(TMP, "cliente.html");
@@ -277,8 +290,11 @@ t("cobertura: informa con journey, vencidos, sin journey, sin misión, citas que
   eq(x.code, 0, x.err);
   eq(x.out.split("\n")[0], `BCDD cobertura → ${contrato} · ${path.join(d, "cvdd")}`);
   yes(/RN-02.*J-01/.test(x.out) && /J-02.*RN-04.*regla/.test(x.out) && /RN-05.*proceso nocturno/.test(x.out) && /J-03.*RN-06/.test(x.out) && x.out.includes("roto.yaml"), `texto incompleto:\n${x.out}`);
-  const vacio = cob([contrato, "--cvdd", path.join(d, "cvdd-vacia-no-existe")]);
-  eq(vacio.out, "No hay carpeta cvdd/: nada para revisar.\n");
+  const falta = path.join(d, "cvdd-vacia-no-existe");
+  const vacio = cob([contrato, "--cvdd", falta]);
+  eq(vacio.code, 2, "una ruta --cvdd explícita que no existe es un error");
+  eq(vacio.out, "");
+  eq(vacio.err, `No existe la carpeta ${falta}.\n`);
 });
 t("cobertura: el ejemplo cambiado o quitado vence el journey, y se indica cuál cambió", () => {
   const ej = example.match(/^\| RN-02 \|[^|]+\| ([^|]+) \|/m)[1];

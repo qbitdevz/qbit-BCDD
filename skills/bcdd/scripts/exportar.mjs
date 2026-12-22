@@ -14,7 +14,7 @@ if (!file || !fs.existsSync(file)) { console.error("Uso: node exportar.mjs <cont
 const text = fs.readFileSync(file, "utf8");
 const fm = parseFrontmatter(text) ?? {};
 const sec = splitSections(text);
-const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>");
 const title = (n) => (text.match(new RegExp(`^## ${n}\\.\\s*(.+)$`, "m")) ?? [])[1] ?? "";

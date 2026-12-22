@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const norm = (s) =>
   String(s ?? "")
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
 
@@ -228,11 +228,11 @@ export function lintContract(text, { hoy } = {}) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
-  const file = process.argv.slice(2).find((a) => !a.startsWith("--"));
-  const json = process.argv.includes("--json");
   const hi = process.argv.indexOf("--hoy");
   const hoy = hi >= 0 ? process.argv[hi + 1] : undefined;
-  if (!file || file === hoy) { console.error("Uso: node lint.mjs <contrato.md> [--json] [--hoy AAAA-MM-DD]"); process.exit(2); }
+  const file = process.argv.slice(2).find((a, i) => !a.startsWith("--") && (hi < 0 || i + 2 !== hi + 1));
+  const json = process.argv.includes("--json");
+  if (!file) { console.error("Uso: node lint.mjs <contrato.md> [--json] [--hoy AAAA-MM-DD]"); process.exit(2); }
   if (hi >= 0 && isoDay(hoy) === null) { console.error("--hoy tiene que tener formato AAAA-MM-DD."); process.exit(2); }
   if (!fs.existsSync(file)) { console.error(`No existe ${file}`); process.exit(2); }
   const res = lintContract(fs.readFileSync(file, "utf8"), { hoy });

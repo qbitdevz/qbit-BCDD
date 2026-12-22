@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { readRules, splitSections } from "./lint.mjs";
 
-const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); // sin quitar el punto final
+const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); // sin quitar el punto final
 export const sello = (texto) => "sha256:" + crypto.createHash("sha256").update(norm(texto), "utf8").digest("hex").slice(0, 12);
 
 const ACTIVE = ["acordada", "vigente", "agreed", "in force"];
@@ -202,6 +202,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     else hs.forEach((h) => console.log(`${h.id} regla ${h.regla}${h.ejemplo ? ` ejemplo ${h.ejemplo}` : ""}`));
     process.exit(0);
   }
+  if (dirArg && !(fs.existsSync(dirArg) && fs.statSync(dirArg).isDirectory())) { console.error(`No existe la carpeta ${dirArg}.`); process.exit(2); }
   const dir = dirArg ?? findCvdd(path.dirname(file));
   if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     console.log(json ? JSON.stringify({ cvdd: null }) : "No hay carpeta cvdd/: nada para revisar.");
