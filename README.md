@@ -1,7 +1,7 @@
 # 📜 BCDD — Business Contract Driven Development
 
 [![Version](https://img.shields.io/github/v/tag/qbitdevz/qbit-BCDD?label=version&sort=semver&color=7c3aed)](https://github.com/qbitdevz/qbit-BCDD/tags)
-[![macOS](https://github.com/qbitdevz/qbit-BCDD/actions/workflows/macos.yml/badge.svg)](https://github.com/qbitdevz/qbit-BCDD/actions/workflows/macos.yml)
+[![CI](https://github.com/qbitdevz/qbit-BCDD/actions/workflows/ci.yml/badge.svg)](https://github.com/qbitdevz/qbit-BCDD/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/qbitdevz/qbit-BCDD?color=16a34a)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20WSL%20%7C%20Windows-0284c7)](#install)
