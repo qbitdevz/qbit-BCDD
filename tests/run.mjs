@@ -115,7 +115,7 @@ t('lint: acepta "Vigente" en reglas y requisitos, sin exigir "Listo cuando"', ()
     .replace("| A confirmar | equipo |\n| RN-07", "| Vigente | equipo · Ana · 2026-04-01 |\n| RN-07")
     .replace(/(\| REQ-02 \|[^|]+\|) [^|]+ (\|[^|]+\|)[^|]+\|/, "$1 Vigente $2 — |");
   yes(/\| REQ-02 \|[^|]+\| Vigente \|[^|]+\| — \|/.test(s), "la mutación de prueba no cambió nada");
-  const r = lintContract(s);
+  const r = lintContract(s, { hoy: "2026-04-15" });
   eq(r.errors.join(" | "), "", "Vigente no tiene que dar errores:");
   eq(r.warnings.join(" | "), "", "Vigente declarado por una persona no tiene que advertir:");
   eq(r.summary.activos, lintContract(example).summary.activos, "un requisito Vigente sigue contando como activo:");
@@ -130,7 +130,7 @@ t('lint advierte "Vigente" con fuente solo `código`, sin quién lo declaró', (
 t("lint: los avisos de tamaño saltan justo por encima de 12 reglas, 20 requisitos activos y 5 versiones", () => {
   // El ejemplo tiene 7 reglas, 4 requisitos activos y 2 versiones.
   const rows = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("\n");
-  const withRules = (n) => example.replace(/^(\| RN-07 .*)$/m, (l) => `${l}\n${rows(n - 7, (i) => `| RN-${20 + i} | Regla extra ${i}. | A confirmar | equipo |`)}`);
+  const withRules = (n) => example.replace(/^(\| RN-07 .*)$/m, (l) => `${l}\n${rows(n - 7, (i) => `| RN-${20 + i} | Regla extra ${i}. | — | A confirmar | equipo |`)}`);
   const withReqs = (n) => example.replace(/^(\| REQ-05 .*)$/m, (l) => `${l}\n${rows(n - 4, (i) => `| REQ-${20 + i} | Pedido extra ${i} | A confirmar | Nuevo | Se ve el dato extra ${i} | — | equipo |`)}`);
   const withVersions = (n) => example.replace(/^### v1 /m, (l) => `${rows(n - 2, (i) => `### v${50 + i} — extra\n\n- cambio ${i}\n`)}\n${l}`);
   const warns = (s, re) => lintContract(s).warnings.some((w) => re.test(w));
@@ -139,6 +139,71 @@ t("lint: los avisos de tamaño saltan justo por encima de 12 reglas, 20 requisit
   yes(!warns(withReqs(20), Q) && warns(withReqs(21), Q), "requisitos: 20 no avisa, 21 avisa");
   yes(!warns(withVersions(5), V) && warns(withVersions(6), V), "versiones: 5 no avisa, 6 avisa");
   eq(lintContract(withVersions(6)).errors.join(" | "), "", "las mutaciones no tienen que generar errores");
+  eq(lintContract(withRules(13)).errors.join(" | "), "", "las reglas agregadas no tienen que generar errores");
+});
+
+// Ejemplo por regla (0.5): columna opcional en la sección 3, leída por encabezado.
+const rulesHead = "| ID | Regla | Ejemplo | Estado | Fuente |";
+t("lint: el ejemplo trae la columna Ejemplo y los contratos de 4 columnas siguen siendo válidos", () => {
+  yes(example.includes(rulesHead), "el contrato de ejemplo no tiene la columna Ejemplo");
+  const old = read(path.join(ROOT, "tests", "fixtures", "esperado-v1.md"));
+  yes(old.includes("| ID | Regla | Estado | Fuente |"), "la prueba necesita un contrato de 4 columnas");
+  eq(lintContract(old).errors.join(" | "), "", "4 columnas:");
+});
+t("lint: las columnas se leen por encabezado, no por posición", () => {
+  // Mueve Ejemplo al final en el encabezado y en cada fila de la sección 3.
+  const moved = example.replace(/^\| (RN-\d+|ID) \|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|$/gm, "| $1 |$2|$4|$5|$3|");
+  yes(moved.includes("| ID | Regla | Estado | Fuente | Ejemplo |"), "la mutación de prueba no cambió nada");
+  eq(lintContract(moved).errors.join(" | "), "", "con Ejemplo al final:");
+  eq(lintContract(moved).warnings.join(" | "), lintContract(example).warnings.join(" | "), "mismas advertencias:");
+});
+t("lint: una fila con distinta cantidad de columnas que el encabezado es error", () => {
+  const s = example.replace(/^(\| RN-05 \|[^|]*\|)[^|]*\|/m, "$1");
+  yes(s !== example, "la mutación de prueba no cambió nada");
+  yes(lintContract(s).errors.some((e) => /RN-05: la fila tiene 4 columnas y el encabezado 5/.test(e)), lintContract(s).errors.join(" | "));
+});
+t('lint advierte un ejemplo sin la forma "situación → resultado", y acepta "—" o vacío', () => {
+  const s = example.replace("pide $80.000 → el pedido", "pide $80.000 y el pedido");
+  yes(s !== example, "la mutación de prueba no cambió nada");
+  yes(lintContract(s).warnings.some((w) => /RN-02: el ejemplo tiene que tener la forma "situación → resultado"/.test(w)), "no advirtió");
+  eq(lintContract(s).errors.join(" | "), "", "es advertencia, no error:");
+});
+
+// Evidencia de entrega, aprobación por versión, dependencias y Vigente sin confirmar (0.5).
+const reqRow = (s, id, est, fuente) => s.replace(new RegExp(`^(\\| ${id} \\|[^|]+\\|)[^|]+(\\|[^|]+\\|[^|]+\\|[^|]+\\|)[^|]+\\|$`, "m"), `$1 ${est} $2 ${fuente} |`);
+t('lint advierte un requisito "Entregado" sin evidencia, y no cuando la trae', () => {
+  const bare = reqRow(example, "REQ-02", "Entregado", "docs/reuniones/2026-03-03-inicio.md · min 20");
+  const ok = reqRow(example, "REQ-02", "Entregado", "docs/reuniones/2026-03-03-inicio.md · min 20 · entregado: Ana Pérez · 2026-04-02 · misión IVU J-07 (ivu/aceptaciones/2026-04-02-J-07.json)");
+  yes(bare !== example && ok !== example, "la mutación de prueba no cambió nada");
+  const W = /REQ-02: "Entregado" sin evidencia/;
+  yes(lintContract(bare).warnings.some((w) => W.test(w)), "no advirtió");
+  yes(!lintContract(ok).warnings.some((w) => W.test(w)), "advirtió aunque hay evidencia");
+  eq(lintContract(ok).errors.join(" | "), "", "sin errores:");
+});
+t("lint: las aprobaciones dicen qué versión aprobaron", () => {
+  const ap = (eqp, cli = "") => example.replace("estado: borrador", "estado: aprobado").replace("aprobado_equipo:\n", `aprobado_equipo: ${eqp}\n`).replace("aprobado_cliente:\n", `aprobado_cliente: ${cli}\n`);
+  const warns = (s) => lintContract(s).warnings.filter((w) => /aprob/.test(w));
+  eq(warns(ap("Leandro · 2026-03-18 · v2", "Marta · 2026-03-19 · WhatsApp · v2")).join(" | "), "", "versión correcta:");
+  yes(warns(ap("Leandro · 2026-03-18")).some((w) => /`aprobado_equipo` no dice qué versión/.test(w)), "no advirtió la falta de versión");
+  yes(warns(ap("Leandro · 2026-03-18 · v2", "Marta · 2026-03-10 · mail · v1")).some((w) => /`aprobado_cliente` aprobó la v1, pero el contrato está en la v2/.test(w)), "no advirtió la versión vieja");
+  // En borrador, la aprobación de una versión anterior se conserva sin aviso.
+  const draft = example.replace("aprobado_equipo:\n", "aprobado_equipo: Leandro · 2026-03-05 · v1\n");
+  eq(warns(draft).join(" | "), "", "borrador con aprobación anterior:");
+  yes(warns(draft.replace("· v1", "· v2")).some((w) => /borrador/.test(w)), "borrador con la versión actual aprobada tiene que avisar");
+});
+t("lint: las dependencias pendientes son notas, no advertencias", () => {
+  const r = lintContract(example);
+  yes(r.notes.some((n) => /REQ-03 aplica RN-07, que está "A confirmar": se construye sin esa regla/.test(n)), r.notes.join(" | "));
+  yes(r.notes.some((n) => /P-01 frena REQ-03: se construye sin la parte que depende de esa respuesta/.test(n)), r.notes.join(" | "));
+  yes(!r.notes.some((n) => /REQ-04/.test(n)), "REQ-04 está A confirmar: no se construye, no es una dependencia");
+});
+t('lint advierte lo "Vigente" sin confirmar después de 30 días, y sin fecha', () => {
+  const s = example.replace("| A confirmar | equipo |\n| RN-07", "| Vigente | equipo · Ana · 2026-04-01 |\n| RN-07");
+  const W = /RN-06: "Vigente" desde 2026-04-01/;
+  yes(!lintContract(s, { hoy: "2026-05-01" }).warnings.some((w) => W.test(w)), "a los 30 días todavía no avisa");
+  yes(lintContract(s, { hoy: "2026-05-02" }).warnings.some((w) => W.test(w) && /31 días/.test(w)), "a los 31 días tiene que avisar");
+  const nodate = s.replace("equipo · Ana · 2026-04-01", "equipo · Ana");
+  yes(lintContract(nodate, { hoy: "2026-04-02" }).warnings.some((w) => /RN-06: "Vigente" sin fecha/.test(w)), "no advirtió la falta de fecha");
 });
 
 // ---------- Exportar ----------
@@ -148,6 +213,8 @@ t("exportar: genera la versión para el cliente sin rutas internas", () => {
   eq(r.status, 0, r.stderr);
   const h = read(out);
   yes(h.includes("Pedidos Distribuidora Norte") && h.includes("RN-02") && h.includes("class=\"steps\""), "falta contenido");
+  yes(h.includes("Almacén Sur tiene $50.000") && h.includes('class="ej"'), "falta el ejemplo de la regla");
+  yes(/<td>Acordada<\/td>/.test(h), "la columna Estado tiene que seguir mostrando el estado");
   yes(!h.includes("docs/reuniones") && !h.includes("Para quien construye") && !h.includes("Descartado"), "filtró contenido interno");
 });
 
